@@ -84,7 +84,7 @@ edit(STORE, (src) => {
     '            .isSuccess',
     '        val quiet = asked && withTimeoutOrNull(STOP_CONFIRM_MS) {',
     '            val live = states[sessionId] ?: return@withTimeoutOrNull true',
-    '            live.first { !it.value.running }',
+    '            live.first { !it.running }',
     '            true',
     '        } == true',
     '        if (!quiet) {',
