@@ -33,5 +33,76 @@ if (fs.existsSync(LANG)) {
   if (s !== before) fs.writeFileSync(LANG, s);
 }
 
+
+
+;(function () {
+const fs = require('fs');
+const root = process.argv[2] || '.';
+const MARK = 'stop-truth';
+
+function edit(rel, fn) {
+  const p = root + '/' + rel;
+  let src = fs.readFileSync(p, 'utf8');
+  const out = fn(src);
+  if (out === src) { console.log('SKIP ' + rel); return; }
+  fs.writeFileSync(p, out);
+  console.log('OK ' + rel);
+}
+function need(src, s, what) {
+  if (!src.includes(s)) { console.log('ANCHOR0 ' + what); return false; }
+  return true;
+}
+
+const STORE = 'app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt';
+edit(STORE, (src) => {
+  if (src.includes(MARK)) return src;
+
+  const impFrom = 'import kotlinx.coroutines.flow.update';
+  if (!need(src, impFrom, 'flow import')) return src;
+  src = src.replace(impFrom, impFrom + '\nimport kotlinx.coroutines.withTimeoutOrNull');
+
+  const impLog = 'import io.github.jackwener.dsh.core.engine.RpcJson';
+  if (!need(src, impLog, 'rpc import')) return src;
+  src = src.replace(impLog, 'import android.util.Log\n' + impLog);
+
+  const old = [
+    '    suspend fun stop(sessionId: String) {',
+    '        val sdk = engine.sdkIfReady()',
+    '        if (sdk == null) { stopEngine(); return }',
+    '        runCatching { sdk.request("session/cancel", buildJsonObject { put("sessionId", sessionId) }) }',
+    '        dao.setRunning(sessionId, false)',
+  ].join('\n');
+  if (!need(src, old, 'stop body')) return src;
+  src = src.replace(old, [
+    '    suspend fun stop(sessionId: String) {',
+    '        val sdk = engine.sdkIfReady()',
+    '        if (sdk == null) { stopEngine(); return }',
+    '        // stop-truth: believe the engine only when the turn actually ends. A cancel it does not',
+    '        // honour used to leave the turn streaming while the app already looked stopped.',
+    '        val asked = runCatching { sdk.request("session/cancel", buildJsonObject { put("sessionId", sessionId) }) }',
+    '            .onFailure { Log.w(TAG, "session/cancel failed; stopping the engine instead", it) }',
+    '            .isSuccess',
+    '        val quiet = asked && withTimeoutOrNull(STOP_CONFIRM_MS) {',
+    '            val live = states[sessionId] ?: return@withTimeoutOrNull true',
+    '            live.first { !it.value.running }',
+    '            true',
+    '        } == true',
+    '        if (!quiet) {',
+    '            Log.w(TAG, "stop: $sessionId still running after ${STOP_CONFIRM_MS}ms; stopping the engine")',
+    '            stopEngine()',
+    '            return',
+    '        }',
+    '        dao.setRunning(sessionId, false)',
+  ].join('\n'));
+
+  const constAt = '        const val RESUME_RETRY_MS = 1_000L';
+  if (!need(src, constAt, 'const anchor')) return src;
+  src = src.replace(constAt, '        const val RESUME_RETRY_MS = 1_000L\n        /** stop-truth: how long a session/cancel may take before the engine is stopped outright. */\n        const val STOP_CONFIRM_MS = 4_000L');
+  return src;
+});
+console.log('done');
+
+})();
+
 console.log(bad === 0 ? 'fix62 OK' : ('fix62 BAD ' + bad));
 process.exit(bad === 0 ? 0 : 1);
