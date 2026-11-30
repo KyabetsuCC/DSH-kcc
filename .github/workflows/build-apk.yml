@@ -269,6 +269,7 @@ jobs:
           node patch_fix101.js
           node patch_fix102.js
           node patch_fix103.js
+          node patch_fix104.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -353,6 +354,8 @@ jobs:
           grep -c "font-scale-live" app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt
           grep -c "bg_dim" app/src/main/java/io/github/jackwener/dsh/core/data/SettingsRepository.kt
           grep -c "error-card" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
+          grep -c "card-headers" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
+          grep -c "SettingsCardTitle" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
