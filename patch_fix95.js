@@ -188,10 +188,10 @@ edit(D + '/feature/settings/SettingsScreen.kt', 'bg-image', (src) => {
   const add =
     '        // bg-image\n' +
     '        val bgC = Dsh.colors\n' +
-    '        val bgR = AppBackground.rev\n' +
-    '        val hasBg = remember(bgR) { AppBackground.has(context) }\n' +
+    '        val bgR = io.github.jackwener.dsh.core.data.AppBackground.rev\n' +
+    '        val hasBg = remember(bgR) { io.github.jackwener.dsh.core.data.AppBackground.has(context) }\n' +
     '        val pickBg = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->\n' +
-    '            if (uri != null) { AppBackground.save(context, uri); vm.setBgImage(true) }\n' +
+    '            if (uri != null) { io.github.jackwener.dsh.core.data.AppBackground.save(context, uri); vm.setBgImage(true) }\n' +
     '        }\n' +
     '        SettingsRow(\n' +
     '            stringResource(R.string.bg_image),\n' +
@@ -220,16 +220,12 @@ edit(D + '/feature/settings/SettingsScreen.kt', 'bg-image', (src) => {
     '            SettingsRow(\n' +
     '                stringResource(R.string.bg_image_clear),\n' +
     '                null,\n' +
-    '                onClick = { AppBackground.clear(context); vm.setBgImage(false) },\n' +
+    '                onClick = { io.github.jackwener.dsh.core.data.AppBackground.clear(context); vm.setBgImage(false) },\n' +
     '                titleColor = bgC.error,\n' +
     '            )\n' +
     '        }\n';
   s = s.replace(a, a + add);
 
-  if (!s.includes('import io.github.jackwener.dsh.core.data.AppBackground')) {
-    s = s.replace('import io.github.jackwener.dsh.core.data.ChatAvatar\n',
-      'import io.github.jackwener.dsh.core.data.AppBackground\nimport io.github.jackwener.dsh.core.data.ChatAvatar\n');
-  }
   if (!s.includes('import androidx.compose.ui.Alignment\n')) {
     s = s.replace('import androidx.compose.ui.Modifier\n', 'import androidx.compose.ui.Alignment\nimport androidx.compose.ui.Modifier\n');
   }
