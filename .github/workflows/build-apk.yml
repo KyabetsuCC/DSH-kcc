@@ -261,6 +261,7 @@ jobs:
           node patch_fix92.js
           node patch_fix93.js
           node patch_fix94.js
+          node patch_fix95.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -332,6 +333,9 @@ jobs:
           grep -c "browser-dark" app/src/main/java/io/github/jackwener/dsh/core/capability/BrowserSession.kt
           grep -c "Theme.Dsh.WebDark" app/src/main/res/values/themes.xml
           grep -c "BrowserSession.setDark" app/src/main/java/io/github/jackwener/dsh/MainActivity.kt
+          grep -c "bg-image" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
+          grep -c "DshTranslucent" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
+          grep -c "AppBackground" app/src/main/java/io/github/jackwener/dsh/core/data/UiPrefs.kt
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
