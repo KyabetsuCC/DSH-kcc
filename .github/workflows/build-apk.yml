@@ -82,7 +82,13 @@ jobs:
           set -euo pipefail
           mkdir -p app/src/main/res/drawable-nodpi
           base=https://dshtui.com/pets/whale-girl-emoji/assets/gifs
-          get() { curl -L --retry 4 -f -o "app/src/main/res/drawable-nodpi/$2" "$base/$1"; }
+          # The GIF host does not always resolve from GitHub runners (curl error 6), which used to
+          # fail the whole build before anything compiled. custom/gifs/ holds the same bank; the
+          # download is only a fallback for a file that is not in the repo yet.
+          get() {
+            if [ -f "custom/gifs/$2" ]; then cp "custom/gifs/$2" "app/src/main/res/drawable-nodpi/$2"
+            else curl -L --retry 4 -f -o "app/src/main/res/drawable-nodpi/$2" "$base/$1"; fi
+          }
           get 01-idle.gif         ball_idle.gif
           get 11-notification.gif ball_attention.gif
           get 10-happy.gif        ball_happy.gif
