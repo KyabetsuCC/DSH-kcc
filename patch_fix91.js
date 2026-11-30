@@ -90,10 +90,11 @@ edit(D + '/core/designsystem/Theme.kt', (src) => {
   if (!need(s, red, 'reduced flag')) return null;
   s = s.replace(red, red + '    val clock = rememberDshClock(reduced)\n');
 
-  const prov = '        LocalTextSelectionColors provides TextSelectionColors(colors.business, Color(0x663B82F6)),\n    ) {';
+  // patch_fix43 rewrites the tail of this list (LocalOverscrollFactory), so anchor on the
+  // selection-colours line alone and insert the clock right after it.
+  const prov = '        LocalTextSelectionColors provides TextSelectionColors(colors.business, Color(0x663B82F6)),\n';
   if (!need(s, prov, 'provider list')) return null;
-  s = s.replace(prov, '        LocalTextSelectionColors provides TextSelectionColors(colors.business, Color(0x663B82F6)),\n' +
-    '        LocalDshClock provides clock,\n    ) {');
+  s = s.replace(prov, prov + '        LocalDshClock provides clock,\n');
   return s;
 });
 
@@ -231,7 +232,7 @@ edit(D + '/core/session/SessionStore.kt', (src) => {
   s = s.replace(a, '    private suspend fun stopEngine() {\n' +
     '        val running = states.values.map { it.value }.filter { it.running }.map { it.sessionId }.toSet()\n' +
     '        // stop-reset-first: idle the sessions before the process actually dies. Killing it takes a\n' +
-    '        // few seconds now (stop-hard in EngineManager), and a message sent in that window still saw\n' +
+    '        // few seconds now (see EngineManager), and a message sent in that window still saw\n' +
     '        // running == true, went to the queue, and was then wiped by idle() below — it looked sent\n' +
     '        // and quietly reappeared as a draft. Idling first means such a resend just starts a new\n' +
     '        // engine instead of being swallowed.\n' +
