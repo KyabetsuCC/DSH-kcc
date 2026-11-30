@@ -260,6 +260,7 @@ jobs:
           node patch_fix91.js
           node patch_fix92.js
           node patch_fix93.js
+          node patch_fix94.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -283,6 +284,7 @@ jobs:
           grep -c takeover-feedback app/src/main/java/io/github/jackwener/dsh/feature/conversation/AgentPreview.kt
           grep -c ball-slider app/src/main/java/io/github/jackwener/dsh/feature/settings/BallLook.kt
           grep -c paper-skin app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
+          grep -c bgGrouped app/src/main/java/io/github/jackwener/dsh/core/designsystem/Color.kt
           grep -c agent_preview_take_over_failed app/src/main/res/values/strings_agent_screen.xml
           grep -c browserOpen app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt
           grep -c "BrowserSession" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt
