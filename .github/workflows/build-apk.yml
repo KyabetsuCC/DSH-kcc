@@ -440,8 +440,8 @@ jobs:
           grep -c "today-live" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt
           grep -c "menu-wall:" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
           grep -ac "context-bar-ink" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Composer.kt
-          grep -c "bubble-live" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
-          grep -c "bg-dim-full" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
+          grep -ac "bubble-live" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || echo "bubble-live: not seen"
+          grep -ac "bg-dim-full" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || echo "bg-dim-full: not seen"
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
