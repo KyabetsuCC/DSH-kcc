@@ -113,7 +113,7 @@ jobs:
           ls -l app/src/main/res/drawable-nodpi/
           # pet-stage: the four companion sheets (20 x 11 px cells, 8 frames x 5 poses) and the
           # prop strip (4 x 20 x 11 px cells: mug, letter, hourglass, fish dish).
-          for f in pet_clawd pet_cat pet_dragon pet_whale pet_props pet_hab; do cp "custom/pets/$f.png" "app/src/main/res/drawable-nodpi/$f.png"; done
+          for f in pet_clawd pet_cat pet_dragon pet_whale pet_props pet_hab pet_syms; do cp "custom/pets/$f.png" "app/src/main/res/drawable-nodpi/$f.png"; done
 
       - name: 换 App 图标
         run: |
