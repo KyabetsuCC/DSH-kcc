@@ -49,7 +49,7 @@ const skip = (k) => console.log('SKIP     ' + path.relative(root, files[k]));
       '        CanvasTone(Color(0xFFF7F4EC), Color(0xFFEFEADE), Color(0xFFFBF8F1), Color(0xFFFDFBF6), Color(0xFFF1EBDD), Color(0xFFF5F1E7)),',
       '        CanvasTone(Color(0xFFF7F9FB), Color(0xFFEDF1F5), Color(0xFFFBFCFD), Color(0xFFFFFFFF), Color(0xFFEEF2F7), Color(0xFFF3F6F9)),',
       '    )',
-      '    fun of(dark: Boolean): List<CanvasTone> = if (dark) dark else light',
+      '    fun of(dark: Boolean): List<CanvasTone> = if (dark) CanvasPresets.dark else CanvasPresets.light',
       '    fun pick(dark: Boolean, index: Int): CanvasTone {',
       '        val list = of(dark)',
       '        return list[index.coerceIn(0, list.lastIndex)]',
@@ -136,8 +136,9 @@ const skip = (k) => console.log('SKIP     ' + path.relative(root, files[k]));
       '    onTone: (Int) -> Unit,\n    onCanvas: (Int) -> Unit,\n    onClose: () -> Unit,\n) {');
     if (!n.includes('onCanvas: (Int) -> Unit')) throw new Error('missing anchor: AccentPage params');
     n = n.replace('if (accentPage) AccentPage(s.accent, s.accentHue, s.accentTone, { vm.setAccent(it) }, { vm.setAccentHue(it) }, { vm.setAccentTone(it) }) { accentPage = false }',
-      'if (accentPage) AccentPage(s.accent, s.accentHue, s.accentTone, if (Dsh.colors.isDark) s.canvasDark else s.canvasLight, { vm.setAccent(it) }, { vm.setAccentHue(it) }, { vm.setAccentTone(it) }, { vm.setCanvas(Dsh.colors.isDark, it) }) { accentPage = false }');
-    if (!n.includes('vm.setCanvas(Dsh.colors.isDark, it)')) throw new Error('missing anchor: AccentPage call');
+      'val darkNow = Dsh.colors.isDark\n        if (accentPage) AccentPage(s.accent, s.accentHue, s.accentTone, if (darkNow) s.canvasDark else s.canvasLight, { vm.setAccent(it) }, { vm.setAccentHue(it) }, { vm.setAccentTone(it) }, { vm.setCanvas(darkNow, it) }) { accentPage = false }'
+    );
+    if (!n.includes('vm.setCanvas(darkNow, it)')) throw new Error('missing anchor: AccentPage call');
 
     const toneAnchor = '        Text(stringResource(R.string.accent_preset), style = DshType.s14m, color = c.labelPrimary)';
     if (!n.includes(toneAnchor)) throw new Error('missing anchor: accent_preset title');
