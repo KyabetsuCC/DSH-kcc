@@ -111,6 +111,8 @@ jobs:
           get 19-drag.gif         ball_drag.gif
           get 20-swim.gif         ball_swim.gif
           ls -l app/src/main/res/drawable-nodpi/
+          # pet-stage: the four companion sheets (20 x 11 px cells, 8 frames x 4 poses).
+          for f in pet_clawd pet_cat pet_dragon pet_whale; do cp "custom/pets/$f.png" "app/src/main/res/drawable-nodpi/$f.png"; done
 
       - name: 换 App 图标
         run: |
@@ -249,6 +251,7 @@ jobs:
           node patch_fix80.js
           node patch_fix81.js
           cp ball_look.kt app/src/main/java/io/github/jackwener/dsh/feature/settings/BallLook.kt
+          cp pets.kt app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt
           node patch_fix83.js
           node patch_fix84.js
           node patch_fix85.js
@@ -310,6 +313,7 @@ jobs:
           node patch_fix142.js
           node patch_fix143.js
           node patch_fix144.js
+          node patch_fix145.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || true
@@ -413,6 +417,8 @@ jobs:
           grep -c "price-fit" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt || true
           grep -c "accent-hue" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
           grep -c "accent-hue" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "pet-dock" app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt || true
+          grep -c "pet-stage" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt || true
           grep -c "accent-rainbow" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
           grep -c "accent-family" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
           grep -c "CanvasPresets.pick" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
