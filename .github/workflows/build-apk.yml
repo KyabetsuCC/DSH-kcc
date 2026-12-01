@@ -316,6 +316,7 @@ jobs:
           node patch_fix145.js
           node patch_fix146.js
           node patch_fix147.js
+          node patch_fix148.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || true
@@ -423,7 +424,8 @@ jobs:
           grep -c "pet-stage" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt || true
           grep -c "pet-stage-row" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
           grep -c "pet_mask" app/src/main/java/io/github/jackwener/dsh/core/data/SettingsRepository.kt || true
-          grep -c "compactDrawer) 22.dp else 40.dp" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
+          grep -c "compactDrawer) 26.dp else 40.dp" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
+          grep -c "compactDrawer) 19.dp else 44.dp" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
           grep -c "accent-rainbow" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
           grep -c "accent-family" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
           grep -c "CanvasPresets.pick" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
