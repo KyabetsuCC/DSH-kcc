@@ -77,6 +77,17 @@ private const val POSE_HAPPY = 2
 private const val POSE_SLEEP = 3
 private const val POSE_PEEK = 4
 private const val PROP_CELLS = 4
+/** Cells in pet_syms.png, in the order gen_syms.mjs writes them. */
+private const val SYM_CELLS = 10
+private const val EMOTE_BANG = 0
+private const val EMOTE_Q = 1
+private const val EMOTE_HEART = 2
+private const val EMOTE_NOTE = 3
+private const val EMOTE_SPARK = 4
+private const val EMOTE_SWEAT = 6
+private const val EMOTE_Z2 = 8
+/** What each species pops above its head when it is pleased with itself. */
+private val EMOTE_BY_SPECIES = intArrayOf(EMOTE_BANG, EMOTE_Q, EMOTE_SPARK, EMOTE_HEART)
 private val PET_HEIGHT = 26.dp
 
 /* What a companion is up to while nobody is holding it. */
@@ -138,6 +149,8 @@ private class PetShelf {
     val frame = IntArray(4)
     val facing = IntArray(4) { 1 }
     val prop = IntArray(4) { -1 }
+    val emote = IntArray(4) { -1 }
+    val emoteT = FloatArray(4)
     val vy = FloatArray(4)
     val phase = FloatArray(4)
     val left = FloatArray(4)
@@ -165,19 +178,13 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     // One body's width of breathing room: how close two companions may stand.
     val gapPx = petWidthPx * 0.72f
     val liftPx = with(density) { 26.dp.toPx() }
+    val markLift = with(density) { 15.dp.toPx() }
     val gravity = with(density) { 2600.dp.toPx() }
     val walkPx = with(density) { 20.dp.toPx() }
     val shelf = remember(mask) { PetShelf() }
 
-    fun free(i: Int, v: Float): Boolean = shown.all { o -> o == i || abs(shelf.x[o] - v) >= gapPx }
-
-    fun settleFor(i: Int, v: Float): Float {
-        var out = v
-        shown.forEach { o ->
-            if (o != i && abs(shelf.x[o] - out) < gapPx) out = shelf.x[o] + if (out >= shelf.x[o]) gapPx else -gapPx
-        }
-        return out.coerceIn(0f, roomPx)
-    }
+    // Companions may stand on each other now; letting go simply drops where the finger left it.
+    fun settleFor(v: Float): Float = v.coerceIn(0f, roomPx)
 
     fun plan(i: Int, work: Boolean) {
         // A nap is only worth taking when nothing is happening; otherwise stay alert.
@@ -193,7 +200,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
             roll < 0.88f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 3.5f + Random.nextFloat() * 3.5f }
             roll < 0.97f -> {
                 shelf.doing[i] = DO_PROP
-                shelf.prop[i] = Random.nextInt(PROP_CELLS)
+                shelf.prop[i] = Random.nextInt(PROP_CELLS - 1)
                 shelf.left[i] = 2f + Random.nextFloat() * 2f
             }
             else -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 1.4f }
@@ -232,7 +239,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             shelf.air[i] = 0f
                             if (shelf.vy[i] > gravity * 0.10f) shelf.squash[i] = 1f
                             shelf.vy[i] = 0f
-                            shelf.x[i] = settleFor(i, shelf.x[i])
+                            shelf.x[i] = settleFor(shelf.x[i])
                         }
                     }
                     if (PetGrip.species == i) {
@@ -251,8 +258,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             shelf.goal[i] = Float.NaN
                         } else {
                             shelf.facing[i] = if (d > 0f) -1 else 1
-                            val nx = (shelf.x[i] + if (d > 0f) step else -step).coerceIn(0f, roomPx)
-                            if (free(i, nx)) shelf.x[i] = nx else shelf.goal[i] = Float.NaN
+                            shelf.x[i] = (shelf.x[i] + if (d > 0f) step else -step).coerceIn(0f, roomPx)
                         }
                     }
                     // Mood clock.
@@ -287,6 +293,14 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             shelf.bob[i] = if (busy) (sin(shelf.phase[i] * 7.5f).absoluteValue * 1.1f) * density.density else 0f
                         }
                     }
+                    // A mark pops up now and then; a nap gets a sleepy z.
+                    if (shelf.emoteT[i] > 0f) {
+                        shelf.emoteT[i] = (shelf.emoteT[i] - dt).coerceAtLeast(0f)
+                        if (shelf.emoteT[i] <= 0f) shelf.emote[i] = -1
+                    } else if (shelf.air[i] <= 0f && Random.nextFloat() < dt * 0.18f) {
+                        shelf.emote[i] = if (shelf.doing[i] == DO_NAP) EMOTE_Z2 else EMOTE_BY_SPECIES[i]
+                        shelf.emoteT[i] = 1.8f
+                    }
                 }
                 shelf.rev++
             }
@@ -295,7 +309,11 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     // When a turn ends, the companions that were bobbing along all celebrate for a moment.
     var wasWorking by remember { mutableStateOf(working) }
     LaunchedEffect(working) {
-        if (wasWorking && !working) shown.forEach { shelf.cheer[it] = 1.5f }
+        if (wasWorking && !working) shown.forEach {
+            shelf.cheer[it] = 1.5f
+            shelf.emote[it] = if (it == 3) EMOTE_HEART else EMOTE_BY_SPECIES[it]
+            shelf.emoteT[it] = 1.8f
+        }
         wasWorking = working
     }
     // Who stands in front is reshuffled now and then, so overlaps are not always the same way.
@@ -351,11 +369,13 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         }
                         if (dragging) {
                             PetGrip.species = -1
-                            shelf.x[who] = settleFor(who, shelf.x[who])
+                            shelf.x[who] = settleFor(shelf.x[who])
                             PetState.save(context, who, (shelf.x[who] / roomPx).coerceIn(0f, 1f))
                         } else {
                             shelf.cheer[who] = 1.4f
-                            shelf.prop[who] = Random.nextInt(PROP_CELLS)
+                            shelf.prop[who] = Random.nextInt(PROP_CELLS - 1)
+                            shelf.emote[who] = EMOTE_BY_SPECIES[who]
+                            shelf.emoteT[who] = 1.4f
                         }
                     }
                 }
@@ -367,6 +387,41 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 // A stable key per species: reshuffling the draw order must not reset a pet's state.
                 androidx.compose.runtime.key(i) {
                     PetOne(index = i, shelf = shelf)
+                }
+            }
+        }
+        // Marks float above the heads, so they get their own layer instead of the sprite's box.
+        val marks: ImageBitmap? = remember {
+            runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.pet_syms)?.asImageBitmap() }.getOrNull()
+        }
+        if (marks != null) {
+            drawOrder.forEach { k ->
+                val i = shown[k]
+                if (shelf.emote[i] >= 0 && shelf.x[i] >= 0f) {
+                    Canvas(
+                        Modifier
+                            .offset {
+                                shelf.rev.let {
+                                    IntOffset(
+                                        shelf.x[i].roundToInt(),
+                                        -(shelf.air[i] + shelf.bob[i] + markLift).roundToInt(),
+                                    )
+                                }
+                            }
+                            .width(petWidth)
+                            .height(PET_HEIGHT),
+                    ) {
+                        val cw = marks.width / SYM_CELLS.toFloat()
+                        val col = shelf.emote[i].coerceIn(0, SYM_CELLS - 1)
+                        drawImage(
+                            marks,
+                            IntOffset((col * cw).toInt(), 0),
+                            IntSize(cw.toInt(), marks.height),
+                            IntOffset.Zero,
+                            IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)),
+                            filterQuality = FilterQuality.None,
+                        )
+                    }
                 }
             }
         }
