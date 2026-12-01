@@ -288,6 +288,7 @@ jobs:
           node patch_fix120.js
           node patch_fix121.js
           node patch_fix122.js
+          node patch_fix123.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -403,6 +404,7 @@ jobs:
           grep -c "code-ink" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
           grep -c "bubble-look" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
           grep -c "bubble_look" app/src/main/res/values/strings.xml
+          grep -c "drawer-solid" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
