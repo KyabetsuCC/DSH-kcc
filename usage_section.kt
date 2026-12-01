@@ -1,6 +1,7 @@
 package io.github.jackwener.dsh.feature.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,7 +33,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.jackwener.dsh.core.session.Pricing
+import io.github.jackwener.dsh.core.designsystem.DDialog
 import io.github.jackwener.dsh.core.session.Usage
+import io.github.jackwener.dsh.core.session.CostBook
+import io.github.jackwener.dsh.core.session.ModelPrice
+import io.github.jackwener.dsh.core.designsystem.DButton
+import io.github.jackwener.dsh.core.designsystem.DInput
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,6 +49,7 @@ import io.github.jackwener.dsh.core.data.UsageModelDao
 import io.github.jackwener.dsh.core.data.UsageModelEntity
 import io.github.jackwener.dsh.core.designsystem.Dsh
 import io.github.jackwener.dsh.core.designsystem.DshType
+import io.github.jackwener.dsh.core.designsystem.BtnVariant
 import io.github.jackwener.dsh.core.designsystem.SettingsCard
 import io.github.jackwener.dsh.core.designsystem.Segmented
 import io.github.jackwener.dsh.core.designsystem.SettingsGroupTitle
@@ -81,14 +89,31 @@ fun UsagePage(vm: UsageViewModel = hiltViewModel()) {
     val c = Dsh.colors
     val days by vm.days.collectAsState()
     val modelDays by vm.modelDays.collectAsState()
+    // price-book: a day+model is priced once, then frozen.
+    val priceCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(modelDays) {
-        Pricing.dayCosts = modelDays.groupBy { it.day }.mapValues { (_, rows) ->
+        Pricing.dayCosts = modelDays.groupBy { it.day }.mapValues { (day, rows) ->
             rows.sumOf { row ->
                 val cached = row.cachedTokens.coerceAtMost(row.inputTokens)
-                Pricing.cost(Usage(uncached = (row.inputTokens - cached).coerceAtLeast(0), output = row.outputTokens, cacheRead = cached), row.model) ?: 0.0
+                val usage = Usage(uncached = (row.inputTokens - cached).coerceAtLeast(0), output = row.outputTokens, cacheRead = cached)
+                CostBook.get(priceCtx, day, row.model) ?: Pricing.cost(usage, row.model)?.also { CostBook.freeze(priceCtx, day, row.model, it) } ?: 0.0
             }
         }
     }
+    // price-book: the editable price table lives on its own page.
+    val priceCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { CostBook.loadPrices(priceCtx) }
+    var pricePage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    SettingsCard {
+        io.github.jackwener.dsh.core.designsystem.SettingsRow(
+            stringResource(R.string.price_book),
+            stringResource(R.string.price_book_desc),
+            onClick = { pricePage = true },
+            trailing = { io.github.jackwener.dsh.core.designsystem.DIcon(io.github.jackwener.dsh.R.drawable.dsw_chevron_right_outline, size = 14.dp, tint = Dsh.colors.labelTertiary) },
+        )
+    }
+    if (pricePage) PriceBookPage(onClose = { pricePage = false })
+
     if (days.isEmpty()) {
         SettingsGroupTitle(stringResource(R.string.usage_today))
         SettingsCard {
@@ -551,4 +576,51 @@ private fun monthCost(days: List<UsageEntity>): String {
     var acc = Usage()
     for (d in days) acc += usageOf(d)
     return Pricing.cost(acc)?.let { Pricing.format(it) } ?: "-"
+}
+
+// price-book: one row per model, three numbers: input / cached input / output, USD per million tokens.
+@Composable
+private fun PriceBookPage(onClose: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var draft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Pricing.customPrices()) }
+    var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    DDialog(
+        onDismiss = onClose,
+        title = stringResource(R.string.price_book),
+        buttons = {
+            DButton(stringResource(R.string.cancel), onClose, variant = BtnVariant.Outline)
+            DButton(stringResource(R.string.save), {
+                busy = true
+                CostBook.savePrices(ctx, draft)
+                busy = false
+                onClose()
+            }, enabled = !busy)
+        },
+    ) {
+        Text(stringResource(R.string.price_book_hint), style = DshType.xxs12, color = Dsh.colors.labelTertiary)
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            Pricing.knownIds().forEach { id ->
+                val cur = draft[id] ?: Pricing.priceOf(id) ?: ModelPrice(0.0, 0.0, 0.0)
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(id, style = DshType.xs13, color = Dsh.colors.labelPrimary, modifier = Modifier.weight(1.2f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(6.dp))
+                    PriceField(cur.input, Modifier.weight(1f)) { v -> draft = draft + (id to ModelPrice(v, cur.cachedInput, cur.output)) }
+                    Spacer(Modifier.width(4.dp))
+                    PriceField(cur.cachedInput, Modifier.weight(1f)) { v -> draft = draft + (id to ModelPrice(cur.input, v, cur.output)) }
+                    Spacer(Modifier.width(4.dp))
+                    PriceField(cur.output, Modifier.weight(1f)) { v -> draft = draft + (id to ModelPrice(cur.input, cur.cachedInput, v)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PriceField(value: Double, modifier: Modifier, onChange: (Double) -> Unit) {
+    var text by androidx.compose.runtime.remember(value) { androidx.compose.runtime.mutableStateOf(if (value == 0.0) "" else value.toString()) }
+    DInput(text, { t ->
+        text = t
+        t.toDoubleOrNull()?.let(onChange)
+    }, modifier = modifier, placeholder = "0", singleLine = true, keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
 }
