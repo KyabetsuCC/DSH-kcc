@@ -7,9 +7,11 @@
  *
  * Companions stand along the top edge of the composer, spread evenly at first, remember where
  * they were dragged, and now and then stroll to a new spot with the walk cycle, facing the way
- * they go. Tap one to make it hop. Drag one and it is lifted off its feet; let go and gravity
- * drops it back onto the composer with a small squash on landing. Every few seconds the pile is
- * reshuffled so whoever stands on top changes.
+ * they go. They keep a body's width between them, so a walker stops at its neighbour instead of
+ * standing inside it. Drag one and it is lifted off its feet: it can be carried over the others,
+ * and when the finger lets go gravity drops it back onto the composer, where it settles beside
+ * whoever is already there. Every few seconds the pile is reshuffled, so who stands in front
+ * changes.
  */
 package io.github.jackwener.dsh.feature.conversation
 
@@ -29,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -102,13 +105,24 @@ private object PetGrip {
 fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     if (!io.github.jackwener.dsh.core.data.UiPrefs.petsOn) return
     PetState.load(LocalContext.current)
+    val density = LocalDensity.current
     val mask = io.github.jackwener.dsh.core.data.UiPrefs.petMask
     val shown = remember(mask) { PET_SHEETS.indices.filter { (mask shr it) and 1 == 1 } }
     if (shown.isEmpty()) return
     val n = shown.size
-    // Even spacing per count; walking and dragging both overwrite only their own slot.
-    val spread = FloatArray(n) { k -> if (n == 1) 0.55f else 0.12f + k.toFloat() * (0.76f / (n - 1)) }
-    val places = FloatArray(n) { k -> val s = PetState.saved(shown[k]); if (s < 0f) spread[k] else s }
+    val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
+    val roomPx = with(density) { (LocalConfiguration.current.screenWidthDp.dp - petWidth - 8.dp).toPx() }.coerceAtLeast(1f)
+    // One body's width of breathing room: how close two companions may stand.
+    val gapPx = with(density) { petWidth.toPx() * 0.72f }
+    // One place per species, kept here so a companion can see its neighbours.
+    val xs = remember(mask) { mutableStateListOf(-1f, -1f, -1f, -1f) }
+    LaunchedEffect(mask, roomPx) {
+        shown.forEachIndexed { k, i ->
+            val saved = PetState.saved(i)
+            val f = if (saved < 0f) (if (n == 1) 0.55f else 0.12f + k.toFloat() * (0.76f / (n - 1))) else saved
+            xs[i] = (f * roomPx).coerceIn(0f, roomPx)
+        }
+    }
     // Who stands in front is reshuffled now and then, so overlaps are not always the same way.
     var order by remember(mask) { mutableStateOf(shown.indices.toList()) }
     LaunchedEffect(mask) {
@@ -122,17 +136,47 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     Box(modifier.fillMaxWidth().height(PET_HEIGHT)) {
         drawOrder.forEach { k ->
             val i = shown[k]
-            // A stable key per species: reshuffling the draw order must not reset a pet's state.
-            androidx.compose.runtime.key(i) { PetOne(i, places[k], working) }
+            val here = xs[i]
+            if (here >= 0f) {
+                // A stable key per species: reshuffling the draw order must not reset a pet's state.
+                androidx.compose.runtime.key(i) {
+                    PetOne(
+                        index = i,
+                        xNow = here,
+                        xGet = { xs[i] },
+                        onX = { v -> xs[i] = v },
+                        canStand = { v -> shown.all { o -> o == i || abs(xs[o] - v) >= gapPx } },
+                        settle = { v ->
+                            var out = v
+                            shown.forEach { o ->
+                                if (o != i && abs(xs[o] - out) < gapPx) {
+                                    out = xs[o] + if (out >= xs[o]) gapPx else -gapPx
+                                }
+                            }
+                            out.coerceIn(0f, roomPx)
+                        },
+                        roomPx = roomPx,
+                        working = working,
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun PetOne(index: Int, startFraction: Float, working: Boolean) {
+private fun PetOne(
+    index: Int,
+    xNow: Float,
+    xGet: () -> Float,
+    onX: (Float) -> Unit,
+    canStand: (Float) -> Boolean,
+    settle: (Float) -> Float,
+    roomPx: Float,
+    working: Boolean,
+) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val rowWidth = LocalConfiguration.current.screenWidthDp.dp
     val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
     val sheet: ImageBitmap? = remember(index) {
         runCatching { BitmapFactory.decodeResource(context.resources, PET_SHEETS[index])?.asImageBitmap() }.getOrNull()
@@ -151,14 +195,11 @@ private fun PetOne(index: Int, startFraction: Float, working: Boolean) {
     var propIdx by remember(index) { mutableIntStateOf(-1) }
     var propTicks by remember(index) { mutableIntStateOf(0) }
 
-    val roomPx = with(density) { (rowWidth - petWidth - 8.dp).toPx() }.coerceAtLeast(1f)
     val stepPx = with(density) { 1.4.dp.toPx() }
     val liftPx = with(density) { 7.dp.toPx() }
     val gravity = with(density) { 1.7.dp.toPx() }
-    var x by remember(index) { mutableFloatStateOf((startFraction * roomPx).coerceIn(0f, roomPx)) }
 
     LaunchedEffect(index, roomPx) {
-        x = (startFraction * roomPx).coerceIn(0f, roomPx)
         while (true) {
             delay(PET_TICK)
             tick++
@@ -170,6 +211,7 @@ private fun PetOne(index: Int, startFraction: Float, working: Boolean) {
                     air = 0f
                     if (fall > gravity * 2.2f) squash = 2
                     fall = 0f
+                    onX(settle(xGet()))
                 }
             }
             if (squash > 0) squash--
@@ -184,14 +226,15 @@ private fun PetOne(index: Int, startFraction: Float, working: Boolean) {
             }
             val target = goal
             if (!target.isNaN()) {
-                val d = target - x
+                val here = xGet()
+                val d = target - here
                 if (abs(d) <= stepPx) {
-                    x = target.coerceIn(0f, roomPx)
                     goal = Float.NaN
                 } else {
                     // The sheets are drawn facing left, so walking right needs the mirror.
                     facing = if (d > 0f) -1 else 1
-                    x = (x + if (d > 0f) stepPx else -stepPx).coerceIn(0f, roomPx)
+                    val next = (here + if (d > 0f) stepPx else -stepPx).coerceIn(0f, roomPx)
+                    if (canStand(next)) onX(next) else goal = Float.NaN
                 }
             } else if (!working && Random.nextFloat() < 0.008f) {
                 goal = Random.nextFloat() * roomPx
@@ -217,7 +260,7 @@ private fun PetOne(index: Int, startFraction: Float, working: Boolean) {
 
     Canvas(
         Modifier
-            .offset { IntOffset(x.roundToInt(), -air.roundToInt()) }
+            .offset { IntOffset(xNow.roundToInt(), -air.roundToInt()) }
             .width(petWidth)
             .height(PET_HEIGHT)
             .pointerInput(index) {
@@ -239,17 +282,20 @@ private fun PetOne(index: Int, startFraction: Float, working: Boolean) {
                         held = false
                         PetGrip.species = -1
                         fall = 0f
-                        PetState.save(context, index, (x / roomPx).coerceIn(0f, 1f))
+                        onX(settle(xGet()))
+                        PetState.save(context, index, (xGet() / roomPx).coerceIn(0f, 1f))
                     },
                     onDragCancel = {
                         held = false
                         PetGrip.species = -1
                         fall = 0f
-                        PetState.save(context, index, (x / roomPx).coerceIn(0f, 1f))
+                        onX(settle(xGet()))
+                        PetState.save(context, index, (xGet() / roomPx).coerceIn(0f, 1f))
                     },
                     onDrag = { change, drag ->
                         change.consume()
-                        x = (x + drag.x).coerceIn(0f, roomPx)
+                        // Lifted, so it slides over its neighbours without being pushed back.
+                        onX((xGet() + drag.x).coerceIn(0f, roomPx))
                     },
                 )
             },
@@ -262,19 +308,18 @@ private fun PetOne(index: Int, startFraction: Float, working: Boolean) {
         val dst = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
         val flipped = facing < 0
         val centerPivot = Offset(size.width / 2f, size.height / 2f)
-        // Landing squash: the body dips and widens for a couple of ticks.
-        val squashY = if (squash > 0) 0.82f else 1f
+        // Landing squash: the body dips for a couple of ticks.
         if (squash > 0) {
-            scale(scaleX = 1f, scaleY = squashY, pivot = Offset(size.width / 2f, size.height)) {
-                body(sheetNow, src, srcSize, dst, flipped, centerPivot, propSheet, propIdx)
+            scale(scaleX = 1f, scaleY = 0.82f, pivot = Offset(size.width / 2f, size.height)) {
+                petBody(sheetNow, src, srcSize, dst, flipped, centerPivot, propSheet, propIdx)
             }
         } else {
-            body(sheetNow, src, srcSize, dst, flipped, centerPivot, propSheet, propIdx)
+            petBody(sheetNow, src, srcSize, dst, flipped, centerPivot, propSheet, propIdx)
         }
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.body(
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.petBody(
     sheet: ImageBitmap,
     src: IntOffset,
     srcSize: IntSize,
