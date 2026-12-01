@@ -1,15 +1,26 @@
+/*
+ * pets.kt — pixel companions that stand on the input box.
+ *
+ * The sprites are 160×44 px sheets: 4 pose rows (idle, happy, sleep, peek) × 8 frames of
+ * 20×11 px, drawn at native resolution with nearest-neighbour filtering so the pixels stay
+ * crisp at any density. Hand-drawn here, no assets from upstream.
+ *
+ * PetStage draws every enabled companion side by side along the top edge of the composer;
+ * each one keeps its own x in the app's SharedPreferences. Drag to move, tap to make it hop.
+ */
 package io.github.jackwener.dsh.feature.conversation
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import io.github.jackwener.dsh.R
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,122 +39,135 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import io.github.jackwener.dsh.R
 import kotlinx.coroutines.delay
 
-/*
- * pet-stage: the little pixel companions of the Obsidian Prism port, but drawn from
- * pre-rendered sheets (4 species x 4 poses x 8 frames, one 100 ms tick per frame).
- * Sheets live in res/drawable-nodpi/pet_<species>.png, cell = 20 x 11 px.
- */
-
-private val PET_SHEETS = intArrayOf(R.drawable.pet_clawd, R.drawable.pet_cat, R.drawable.pet_dragon, R.drawable.pet_whale)
 private const val PET_COLS = 8
 private const val PET_ROWS = 4
-private const val PET_CELL_W = 20
-private const val PET_CELL_H = 11
-private const val PET_TICK = 100L
-
+private const val PET_CELL_W = 20f
+private const val PET_CELL_H = 11f
 private const val POSE_IDLE = 0
 private const val POSE_HAPPY = 1
 private const val POSE_SLEEP = 2
 private const val POSE_PEEK = 3
+private const val PET_TICK = 100L
+private val PET_HEIGHT = 26.dp
 
-/** Where the companions stand and which one is out; kept in the same tiny prefs store as the rest of the UI. */
-private object PetState {
+/** The four species, in bit order: 0 clawd, 1 cat, 2 dragon, 3 whale. */
+private val PET_SHEETS = intArrayOf(
+    R.drawable.pet_clawd,
+    R.drawable.pet_cat,
+    R.drawable.pet_dragon,
+    R.drawable.pet_whale,
+)
+
+/** Where each companion stands, kept in the app's SharedPreferences. */
+object PetState {
+    private const val FILE = "dsh-ui"
+    private const val X = "pet_x_"
     private var loaded = false
-    var kind by mutableIntStateOf(0)
-        private set
-    var x by mutableFloatStateOf(-1f)
-        private set
 
     fun load(context: Context) {
         if (loaded) return
         loaded = true
-        val sp = context.getSharedPreferences("dsh-ui", Context.MODE_PRIVATE)
-        kind = sp.getInt("pet_kind", 0).coerceIn(0, PET_SHEETS.lastIndex)
-        x = sp.getFloat("pet_x", -1f)
+        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        for (i in PET_SHEETS.indices) {
+            val saved = p.getFloat(X + i, -1f)
+            if (saved >= 0f) xs[i] = saved
+        }
     }
 
-    fun next(context: Context) {
-        kind = (kind + 1) % PET_SHEETS.size
-        context.getSharedPreferences("dsh-ui", Context.MODE_PRIVATE).edit().putInt("pet_kind", kind).apply()
-    }
+    private val xs = floatArrayOf(0.30f, 0.47f, 0.64f, 0.81f)
 
-    fun move(context: Context, value: Float) {
-        x = value
-        context.getSharedPreferences("dsh-ui", Context.MODE_PRIVATE).edit().putFloat("pet_x", value).apply()
+    /** Default stand point of species [i], as a fraction of the row width, followed by edits. */
+    fun fraction(i: Int): Float = xs[i.coerceIn(0, PET_SHEETS.size - 1)]
+
+    fun save(context: Context, i: Int, fraction: Float) {
+        xs[i.coerceIn(0, PET_SHEETS.size - 1)] = fraction
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putFloat(X + i, fraction).apply()
     }
 }
 
-/**
- * pet-stage: one companion standing on the top edge of the composer.
- * Drag it sideways, tap it to bring out the next species.
- */
 @Composable
 fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
+    if (!io.github.jackwener.dsh.core.data.UiPrefs.petsOn) return
+    val mask = io.github.jackwener.dsh.core.data.UiPrefs.petMask
+    val shown = remember(mask) { PET_SHEETS.indices.filter { (mask shr it) and 1 == 1 } }
+    if (shown.isEmpty()) return
+    Box(modifier.fillMaxWidth().height(PET_HEIGHT)) {
+        shown.forEach { i -> PetOne(i, working) }
+    }
+}
+
+@Composable
+private fun PetOne(index: Int, working: Boolean) {
     val context = LocalContext.current
     PetState.load(context)
     val density = LocalDensity.current
-    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    val height = 38.dp
-    val width = height * (PET_CELL_W.toFloat() / PET_CELL_H.toFloat())
-    val sheet: ImageBitmap? = remember(PetState.kind) {
-        runCatching {
-            BitmapFactory.decodeResource(context.resources, PET_SHEETS[PetState.kind])?.asImageBitmap()
-        }.getOrNull()
+    val rowWidth = LocalConfiguration.current.screenWidthDp.dp
+    val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
+    val sheet: ImageBitmap? = remember(index) {
+        runCatching { BitmapFactory.decodeResource(context.resources, PET_SHEETS[index])?.asImageBitmap() }.getOrNull()
     }
-    var tick by remember(PetState.kind) { mutableIntStateOf(0) }
-    LaunchedEffect(PetState.kind) {
+    var tick by remember(index) { mutableIntStateOf(index * 9) }
+    LaunchedEffect(index) {
         while (true) {
             delay(PET_TICK)
             tick++
         }
     }
+    var cheer by remember(index) { mutableIntStateOf(0) }
+    LaunchedEffect(cheer) {
+        if (cheer > 0) {
+            delay(900)
+            cheer = 0
+        }
+    }
     val pose = when {
+        cheer > 0 -> POSE_HAPPY
         working -> POSE_HAPPY
-        tick % 1800 in 1200..1500 -> POSE_SLEEP
-        tick % 600 in 0..18 -> POSE_HAPPY
-        tick % 1200 in 700..718 -> POSE_PEEK
+        tick % 2400 in 1500..1750 -> POSE_SLEEP
+        tick % 700 in 0..20 -> POSE_PEEK
         else -> POSE_IDLE
     }
-    val frame = (tick / 4) % PET_COLS
-    val maxX = with(density) { (screenWidth - width - 16.dp).toPx() }.coerceAtLeast(0f)
-    val startX = if (PetState.x < 0f) maxX * 0.72f else (PetState.x * maxX)
-    var offsetX by remember { mutableFloatStateOf(startX) }
-    Box(modifier.fillMaxWidth().height(height)) {
-        Canvas(
-            Modifier
-                .offset { IntOffset(offsetX.toInt(), 0) }
-                .width(width)
-                .height(height)
-                .pointerInput(maxX) {
-                    detectDragGestures(
-                        onDragEnd = { if (maxX > 0f) PetState.move(context, (offsetX / maxX).coerceIn(0f, 1f)) },
-                        onDragCancel = { if (maxX > 0f) PetState.move(context, (offsetX / maxX).coerceIn(0f, 1f)) },
-                    ) { change, drag ->
+    val frame = (tick / 3) % PET_COLS
+
+    val roomPx = with(density) { (rowWidth - petWidth - 8.dp).toPx() }.coerceAtLeast(1f)
+    var x by remember(index) { mutableFloatStateOf(PetState.fraction(index) * roomPx) }
+    LaunchedEffect(index) {
+        if (roomPx > 1f) x = x.coerceIn(0f, roomPx)
+    }
+    val hopPx = with(density) { if (cheer > 0) 4.dp.toPx() else 0f }
+
+    Canvas(
+        Modifier
+            .offset { IntOffset(x.toInt(), -hopPx.toInt()) }
+            .width(petWidth)
+            .height(PET_HEIGHT)
+                        .pointerInput(index, roomPx) {
+                detectTapGestures(onTap = { cheer = 1 })
+            }
+            .pointerInput(index, roomPx) {
+                detectDragGestures(
+                    onDragEnd = { PetState.save(context, index, (x / roomPx).coerceIn(0f, 1f)) },
+                    onDrag = { change, drag ->
                         change.consume()
-                        offsetX = (offsetX + drag.x).coerceIn(0f, maxX)
-                    }
-                }
-                .pointerInput(PetState.kind) {
-                    detectTapGestures(onTap = {
-                        PetState.next(context)
-                        offsetX = offsetX.coerceIn(0f, maxX)
-                    })
-                }
-        ) {
-            val bitmap = sheet ?: return@Canvas
-            val srcW = bitmap.width / PET_COLS
-            val srcH = bitmap.height / PET_ROWS
-            drawImage(
-                image = bitmap,
-                srcOffset = IntOffset((frame % PET_COLS) * srcW, (pose % PET_ROWS) * srcH),
-                srcSize = IntSize(srcW, srcH),
-                dstOffset = IntOffset.Zero,
-                dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)),
-                filterQuality = FilterQuality.None,
-            )
-        }
+                        x = (x + drag.x).coerceIn(0f, roomPx)
+                    },
+                )
+            },
+    ) {
+        val sheetNow = sheet ?: return@Canvas
+        val cellW = sheetNow.width / PET_COLS.toFloat()
+        val cellH = sheetNow.height / PET_ROWS.toFloat()
+        val dstW = size.width.toInt().coerceAtLeast(1)
+        val dstH = size.height.toInt().coerceAtLeast(1)
+        drawImage(
+            image = sheetNow,
+            srcOffset = IntOffset((frame * cellW).toInt(), (pose.coerceIn(0, PET_ROWS - 1) * cellH).toInt()),
+            srcSize = IntSize(cellW.toInt(), cellH.toInt()),
+            dstOffset = IntOffset.Zero,
+            dstSize = IntSize(dstW, dstH),
+            filterQuality = FilterQuality.None,
+        )
     }
 }
