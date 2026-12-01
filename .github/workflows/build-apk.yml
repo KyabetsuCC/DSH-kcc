@@ -282,6 +282,7 @@ jobs:
           node patch_fix114.js
           node patch_fix115.js
           node patch_fix116.js
+          node patch_fix117.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -386,6 +387,7 @@ jobs:
           grep -c "accent-family" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
           grep -c "CanvasPresets.pick" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
           grep -c "canvas_title" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
+          grep -c "accent-save" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
