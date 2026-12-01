@@ -304,6 +304,7 @@ jobs:
           node patch_fix136.js
           node patch_fix137.js
           node patch_fix138.js
+          node patch_fix139.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -438,7 +439,9 @@ jobs:
           grep -c "menu-glass" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
           grep -c "today-live" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt
           grep -c "menu-wall:" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
-          grep -c "context-bar-ink" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Composer.kt
+          grep -ac "context-bar-ink" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Composer.kt
+          grep -c "bubble-live" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
+          grep -c "bg-dim-full" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
