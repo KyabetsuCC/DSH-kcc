@@ -293,6 +293,7 @@ jobs:
           node patch_fix125.js
           node patch_fix126.js
           node patch_fix127.js
+          node patch_fix128.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
