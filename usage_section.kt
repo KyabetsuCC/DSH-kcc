@@ -59,6 +59,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -68,10 +69,14 @@ import android.net.Uri
 import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
-class UsageViewModel @Inject constructor(dao: UsageDao, modelDao: UsageModelDao) : androidx.lifecycle.ViewModel() {
+class UsageViewModel @Inject constructor(dao: UsageDao, modelDao: UsageModelDao, repo: io.github.jackwener.dsh.core.data.SettingsRepository) : androidx.lifecycle.ViewModel() {
     val days = dao.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     /** Rows per day and model: each day is priced with the models that spent its tokens. */
     val modelDays = modelDao.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** price-book-own: the models configured in Model services, so the table lists what exists on this phone. */
+    val configuredModels = repo.settings.map { st ->
+        st.providers.filter { it.enabled }.flatMap { p -> p.models }.distinct().sorted()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
 private fun fmt(v: Long): String = when {
@@ -89,6 +94,7 @@ fun UsagePage(vm: UsageViewModel = hiltViewModel()) {
     val c = Dsh.colors
     val days by vm.days.collectAsState()
     val modelDays by vm.modelDays.collectAsState()
+    val configuredModels by vm.configuredModels.collectAsState()
     // price-book: a day+model is priced once, then frozen.
     val priceCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(modelDays) {
@@ -111,8 +117,8 @@ fun UsagePage(vm: UsageViewModel = hiltViewModel()) {
             trailing = { io.github.jackwener.dsh.core.designsystem.DIcon(io.github.jackwener.dsh.R.drawable.dsw_chevron_right_outline, size = 14.dp, tint = Dsh.colors.labelTertiary) },
         )
     }
-    // price-book-own: only the models this phone actually used show up.
-    if (pricePage) PriceBookPage(known = modelDays.map { it.model }.distinct().sorted(), onClose = { pricePage = false })
+    // price-book-own: the table lists the models configured in Model services.
+    if (pricePage) PriceBookPage(known = configuredModels, onClose = { pricePage = false })
 
     if (days.isEmpty()) {
         SettingsGroupTitle(stringResource(R.string.usage_today))
