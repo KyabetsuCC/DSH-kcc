@@ -285,6 +285,8 @@ jobs:
           node patch_fix117.js
           node patch_fix118.js
           node patch_fix119.js
+          node patch_fix120.js
+          node patch_fix121.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -394,6 +396,10 @@ jobs:
           grep -c "inline-code-ink" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
           grep -c "skill-switch-any" app/src/main/java/io/github/jackwener/dsh/feature/extensions/SkillsTab.kt
           grep -c "thin-glass" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
+          grep -c "customCanvas" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Color.kt
+          grep -c "canvas-custom" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
+          grep -c "see-through" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
+          grep -c "code-ink" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
