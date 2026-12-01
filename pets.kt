@@ -190,20 +190,20 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
         // A nap is only worth taking when nothing is happening; otherwise stay alert.
         val roll = Random.nextFloat()
         when {
-            roll < 0.30f -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 0.9f + Random.nextFloat() * 1.8f }
-            roll < 0.58f -> {
+            roll < 0.44f -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 2.6f + Random.nextFloat() * 3.2f }
+            roll < 0.74f -> {
                 shelf.doing[i] = DO_STROLL
                 shelf.goal[i] = (0.02f + Random.nextFloat() * 0.96f) * roomPx
-                shelf.left[i] = 4f
+                shelf.left[i] = 7f
             }
-            roll < 0.76f -> { shelf.doing[i] = DO_LOOK; shelf.left[i] = 0.9f + Random.nextFloat() * 1.1f }
-            roll < 0.88f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 3.5f + Random.nextFloat() * 3.5f }
-            roll < 0.97f -> {
+            roll < 0.88f -> { shelf.doing[i] = DO_LOOK; shelf.left[i] = 1.6f + Random.nextFloat() * 1.4f }
+            roll < 0.97f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 7f + Random.nextFloat() * 6f }
+            roll < 0.99f -> {
                 shelf.doing[i] = DO_PROP
                 shelf.prop[i] = Random.nextInt(PROP_CELLS - 1)
-                shelf.left[i] = 2f + Random.nextFloat() * 2f
+                shelf.left[i] = 1.6f + Random.nextFloat() * 1.2f
             }
-            else -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 1.4f }
+            else -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 3f }
         }
         if (shelf.doing[i] != DO_STROLL) shelf.goal[i] = Float.NaN
     }
@@ -261,6 +261,8 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             shelf.x[i] = (shelf.x[i] + if (d > 0f) step else -step).coerceIn(0f, roomPx)
                         }
                     }
+                    // A prop only lives while the companion is holding it.
+                    if (shelf.doing[i] != DO_PROP) shelf.prop[i] = -1
                     // Mood clock.
                     shelf.left[i] -= dt
                     if (shelf.left[i] <= 0f) plan(i, working)
@@ -290,14 +292,14 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             shelf.pose[i] = if (busy) POSE_HAPPY else POSE_IDLE
                             shelf.frame[i] = ((shelf.phase[i] / (if (busy) 0.13f else 0.20f)).toInt()) % PET_COLS
                             // While the agent works, bob on the spot as if typing.
-                            shelf.bob[i] = if (busy) (sin(shelf.phase[i] * 7.5f).absoluteValue * 1.1f) * density.density else 0f
+                            shelf.bob[i] = if (busy) (sin(shelf.phase[i] * 5.5f).absoluteValue * 0.8f) * density.density else 0f
                         }
                     }
                     // A mark pops up now and then; a nap gets a sleepy z.
                     if (shelf.emoteT[i] > 0f) {
                         shelf.emoteT[i] = (shelf.emoteT[i] - dt).coerceAtLeast(0f)
                         if (shelf.emoteT[i] <= 0f) shelf.emote[i] = -1
-                    } else if (shelf.air[i] <= 0f && Random.nextFloat() < dt * 0.18f) {
+                    } else if (shelf.air[i] <= 0f && Random.nextFloat() < dt * 0.05f) {
                         shelf.emote[i] = if (shelf.doing[i] == DO_NAP) EMOTE_Z2 else EMOTE_BY_SPECIES[i]
                         shelf.emoteT[i] = 1.8f
                     }
