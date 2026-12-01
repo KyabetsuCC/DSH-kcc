@@ -19,8 +19,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import io.github.jackwener.dsh.R
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +34,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.FilterQuality
@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.coroutines.delay
@@ -111,7 +112,11 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     if (shown.isEmpty()) return
     val n = shown.size
     val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
-    val roomPx = with(density) { (LocalConfiguration.current.screenWidthDp.dp - petWidth - 8.dp).toPx() }.coerceAtLeast(1f)
+    // The cactus ornament stands at the far right, so the companions stop a little short of it.
+    val plantOn = io.github.jackwener.dsh.core.data.UiPrefs.petPlant
+    val roomPx = with(density) {
+        (LocalConfiguration.current.screenWidthDp.dp - petWidth - (if (plantOn) petWidth * 0.72f else 8.dp)).toPx()
+    }.coerceAtLeast(1f)
     // One body's width of breathing room: how close two companions may stand.
     val gapPx = with(density) { petWidth.toPx() * 0.72f }
     // One place per species, kept here so a companion can see its neighbours.
@@ -161,6 +166,23 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 }
             }
         }
+        if (plantOn) {
+            val context = LocalContext.current
+            val plant: ImageBitmap? = remember {
+                runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.pet_hab)?.asImageBitmap() }.getOrNull()
+            }
+            Canvas(Modifier.align(Alignment.CenterEnd).width(petWidth).height(PET_HEIGHT)) {
+                val art = plant ?: return@Canvas
+                drawImage(
+                    art,
+                    IntOffset.Zero,
+                    IntSize(art.width, art.height),
+                    IntOffset.Zero,
+                    IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)),
+                    filterQuality = FilterQuality.None,
+                )
+            }
+        }
     }
 }
 
@@ -196,7 +218,7 @@ private fun PetOne(
     var propTicks by remember(index) { mutableIntStateOf(0) }
 
     val stepPx = with(density) { 1.4.dp.toPx() }
-    val liftPx = with(density) { 7.dp.toPx() }
+    val liftPx = with(density) { 24.dp.toPx() }
     val gravity = with(density) { 1.7.dp.toPx() }
 
     LaunchedEffect(index, roomPx) {
@@ -236,10 +258,10 @@ private fun PetOne(
                     val next = (here + if (d > 0f) stepPx else -stepPx).coerceIn(0f, roomPx)
                     if (canStand(next)) onX(next) else goal = Float.NaN
                 }
-            } else if (!working && Random.nextFloat() < 0.008f) {
+            } else if (!working && Random.nextFloat() < 0.012f) {
                 goal = Random.nextFloat() * roomPx
             }
-            if (propIdx < 0 && propTicks <= 0 && Random.nextFloat() < 0.005f) {
+            if (propIdx < 0 && propTicks <= 0 && Random.nextFloat() < 0.0006f) {
                 propIdx = Random.nextInt(PROP_CELLS)
                 propTicks = 30 + Random.nextInt(30)
             }
@@ -253,7 +275,7 @@ private fun PetOne(
         walking -> POSE_WALK
         working -> POSE_HAPPY
         tick % 2400 in 1500..1750 -> POSE_SLEEP
-        tick % 700 in 0..20 -> POSE_PEEK
+        tick % 420 in 0..24 -> POSE_PEEK
         else -> POSE_IDLE
     }
     val frame = (tick / 3) % PET_COLS
@@ -263,41 +285,51 @@ private fun PetOne(
             .offset { IntOffset(xNow.roundToInt(), -air.roundToInt()) }
             .width(petWidth)
             .height(PET_HEIGHT)
-            .pointerInput(index) {
-                detectTapGestures(onTap = {
-                    cheer = 9
-                    goal = Float.NaN
-                })
-            }
             .pointerInput(index, roomPx) {
-                detectDragGestures(
-                    onDragStart = {
-                        held = true
-                        goal = Float.NaN
-                        PetGrip.species = index
-                        fall = 0f
-                        if (air < liftPx) air = liftPx
-                    },
-                    onDragEnd = {
-                        held = false
-                        PetGrip.species = -1
-                        fall = 0f
-                        onX(settle(xGet()))
-                        PetState.save(context, index, (xGet() / roomPx).coerceIn(0f, 1f))
-                    },
-                    onDragCancel = {
-                        held = false
-                        PetGrip.species = -1
-                        fall = 0f
-                        onX(settle(xGet()))
-                        PetState.save(context, index, (xGet() / roomPx).coerceIn(0f, 1f))
-                    },
-                    onDrag = { change, drag ->
-                        change.consume()
-                        // Lifted, so it slides over its neighbours without being pushed back.
-                        onX((xGet() + drag.x).coerceIn(0f, roomPx))
-                    },
-                )
+                // One handler for tap and drag. Two separate detectors fight over the same down
+                // event (the drag one loses when the tap one consumes it), and the navigation
+                // drawer would win the horizontal drag. Consuming the down here claims it first.
+                val claim = 3.dp.toPx()
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        var dragging = false
+                        var last = down.position
+                        var done = false
+                        while (!done) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!dragging && (change.position.x - down.position.x).absoluteValue > claim) {
+                                dragging = true
+                                held = true
+                                goal = Float.NaN
+                                PetGrip.species = index
+                                fall = 0f
+                                if (air < liftPx) air = liftPx
+                            }
+                            if (dragging) {
+                                change.consume()
+                                onX((xGet() + (change.position.x - last.x)).coerceIn(0f, roomPx))
+                            }
+                            last = change.position
+                            if (!change.pressed) {
+                                change.consume()
+                                done = true
+                            }
+                        }
+                        if (dragging) {
+                            held = false
+                            PetGrip.species = -1
+                            fall = 0f
+                            onX(settle(xGet()))
+                            PetState.save(context, index, (xGet() / roomPx).coerceIn(0f, 1f))
+                        } else {
+                            cheer = 9
+                            goal = Float.NaN
+                        }
+                    }
+                }
             },
     ) {
         val sheetNow = sheet ?: return@Canvas
