@@ -1,3 +1,4 @@
+// pet-stage: the whole shelf owns one gesture layer; HomeScreen mounts it with the pet-dock marker.
 /*
  * pets.kt — pixel companions that live on the input box.
  *
@@ -8,10 +9,15 @@
  * Companions stand along the top edge of the composer, spread evenly at first, remember where
  * they were dragged, and now and then stroll to a new spot with the walk cycle, facing the way
  * they go. They keep a body's width between them, so a walker stops at its neighbour instead of
- * standing inside it. Drag one and it is lifted off its feet: it can be carried over the others,
- * and when the finger lets go gravity drops it back onto the composer, where it settles beside
- * whoever is already there. Every few seconds the pile is reshuffled, so who stands in front
- * changes.
+ * standing inside it.
+ *
+ * Dragging is handled by the row itself, not by the moving sprite: one stationary node receives
+ * the press, finds whichever companion is under the finger, and from then on owns the gesture.
+ * That keeps the finger's coordinates stable (a moving node would feed its own offset back into
+ * the delta and make the sprite jitter), and it means a press lands on the companion you see
+ * rather than on whatever box it happens to be drawn in. Lifted off its feet, a companion can be
+ * carried over the others; when the finger lets go gravity drops it back onto the composer,
+ * where it settles beside whoever is already there. Every few seconds the pile is reshuffled.
  */
 package io.github.jackwener.dsh.feature.conversation
 
@@ -34,6 +40,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -107,25 +114,64 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     if (!io.github.jackwener.dsh.core.data.UiPrefs.petsOn) return
     PetState.load(LocalContext.current)
     val density = LocalDensity.current
+    val context = LocalContext.current
     val mask = io.github.jackwener.dsh.core.data.UiPrefs.petMask
     val shown = remember(mask) { PET_SHEETS.indices.filter { (mask shr it) and 1 == 1 } }
     if (shown.isEmpty()) return
     val n = shown.size
     val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
+    val petWidthPx = with(density) { petWidth.toPx() }
     // The cactus ornament stands at the far right, so the companions stop a little short of it.
     val plantOn = io.github.jackwener.dsh.core.data.UiPrefs.petPlant
-    val roomPx = with(density) {
-        (LocalConfiguration.current.screenWidthDp.dp - petWidth - (if (plantOn) petWidth * 0.72f else 8.dp)).toPx()
-    }.coerceAtLeast(1f)
+    val reserve = if (plantOn) petWidth * 1.27f else 8.dp
+    val roomPx = with(density) { (LocalConfiguration.current.screenWidthDp.dp - petWidth - reserve).toPx() }
+        .coerceAtLeast(1f)
     // One body's width of breathing room: how close two companions may stand.
-    val gapPx = with(density) { petWidth.toPx() * 0.72f }
+    val gapPx = petWidthPx * 0.72f
+    val liftPx = with(density) { 26.dp.toPx() }
+    val gravity = with(density) { 1.7.dp.toPx() }
     // One place per species, kept here so a companion can see its neighbours.
     val xs = remember(mask) { mutableStateListOf(-1f, -1f, -1f, -1f) }
+    val airs = remember(mask) { mutableStateListOf(0f, 0f, 0f, 0f) }
+    val falls = remember(mask) { mutableStateListOf(0f, 0f, 0f, 0f) }
+    val squashes = remember(mask) { mutableStateListOf(0, 0, 0, 0) }
+    val cheers = remember(mask) { mutableStateListOf(0, 0, 0, 0) }
+
+    fun settleFor(i: Int, v: Float): Float {
+        var out = v
+        shown.forEach { o ->
+            if (o != i && abs(xs[o] - out) < gapPx) out = xs[o] + if (out >= xs[o]) gapPx else -gapPx
+        }
+        return out.coerceIn(0f, roomPx)
+    }
+
     LaunchedEffect(mask, roomPx) {
         shown.forEachIndexed { k, i ->
             val saved = PetState.saved(i)
             val f = if (saved < 0f) (if (n == 1) 0.55f else 0.12f + k.toFloat() * (0.76f / (n - 1))) else saved
             xs[i] = (f * roomPx).coerceIn(0f, roomPx)
+        }
+    }
+    // Gravity for the whole row: only the lifted or newly dropped companion moves.
+    LaunchedEffect(mask, roomPx) {
+        while (true) {
+            delay(PET_TICK)
+            PET_SHEETS.indices.forEach { i ->
+                if (PetGrip.species == i) {
+                    if (airs[i] < liftPx) airs[i] = liftPx
+                    falls[i] = 0f
+                } else if (airs[i] > 0f) {
+                    falls[i] += gravity
+                    airs[i] -= falls[i]
+                    if (airs[i] <= 0f) {
+                        airs[i] = 0f
+                        if (falls[i] > gravity * 2.2f) squashes[i] = 2
+                        falls[i] = 0f
+                        xs[i] = settleFor(i, xs[i])
+                    }
+                }
+                if (squashes[i] > 0) squashes[i] -= 1
+            }
         }
     }
     // Who stands in front is reshuffled now and then, so overlaps are not always the same way.
@@ -138,7 +184,57 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     }
     val grip = PetGrip.species
     val drawOrder = order.filter { shown[it] != grip } + order.filter { shown[it] == grip }
-    Box(modifier.fillMaxWidth().height(PET_HEIGHT)) {
+
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(PET_HEIGHT)
+            // The row owns the gesture: a stationary node keeps the finger's coordinates stable.
+            .pointerInput(shown, roomPx, petWidthPx) {
+                val claim = 3.dp.toPx()
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var grabbed = -1
+                        shown.forEach { i ->
+                            if (down.position.x >= xs[i] && down.position.x <= xs[i] + petWidthPx) grabbed = i
+                        }
+                        // Empty space between companions: leave the gesture to the screen behind.
+                        if (grabbed < 0) continue
+                        down.consume()
+                        val who = grabbed
+                        var dragging = false
+                        var last = down.position
+                        var done = false
+                        while (!done) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!dragging && (change.position.x - down.position.x).absoluteValue > claim) {
+                                dragging = true
+                                PetGrip.species = who
+                                falls[who] = 0f
+                            }
+                            if (dragging) {
+                                change.consume()
+                                xs[who] = (xs[who] + (change.position.x - last.x)).coerceIn(0f, roomPx)
+                            }
+                            last = change.position
+                            if (!change.pressed) {
+                                change.consume()
+                                done = true
+                            }
+                        }
+                        if (dragging) {
+                            PetGrip.species = -1
+                            xs[who] = settleFor(who, xs[who])
+                            PetState.save(context, who, (xs[who] / roomPx).coerceIn(0f, 1f))
+                        } else {
+                            cheers[who] = 9
+                        }
+                    }
+                }
+            },
+    ) {
         drawOrder.forEach { k ->
             val i = shown[k]
             val here = xs[i]
@@ -147,19 +243,11 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 androidx.compose.runtime.key(i) {
                     PetOne(
                         index = i,
-                        xNow = here,
-                        xGet = { xs[i] },
-                        onX = { v -> xs[i] = v },
+                        xs = xs,
+                        airs = airs,
+                        squashes = squashes,
+                        cheers = cheers,
                         canStand = { v -> shown.all { o -> o == i || abs(xs[o] - v) >= gapPx } },
-                        settle = { v ->
-                            var out = v
-                            shown.forEach { o ->
-                                if (o != i && abs(xs[o] - out) < gapPx) {
-                                    out = xs[o] + if (out >= xs[o]) gapPx else -gapPx
-                                }
-                            }
-                            out.coerceIn(0f, roomPx)
-                        },
                         roomPx = roomPx,
                         working = working,
                     )
@@ -167,11 +255,17 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
             }
         }
         if (plantOn) {
-            val context = LocalContext.current
             val plant: ImageBitmap? = remember {
-                runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.pet_hab)?.asImageBitmap() }.getOrNull()
+                runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.pet_hab)?.asImageBitmap() }
+                    .getOrNull()
             }
-            Canvas(Modifier.align(Alignment.CenterEnd).width(petWidth).height(PET_HEIGHT)) {
+            Canvas(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .offset(x = -(petWidth * 0.55f))
+                    .width(petWidth)
+                    .height(PET_HEIGHT),
+            ) {
                 val art = plant ?: return@Canvas
                 drawImage(
                     art,
@@ -189,11 +283,11 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
 @Composable
 private fun PetOne(
     index: Int,
-    xNow: Float,
-    xGet: () -> Float,
-    onX: (Float) -> Unit,
+    xs: SnapshotStateList<Float>,
+    airs: SnapshotStateList<Float>,
+    squashes: SnapshotStateList<Int>,
+    cheers: SnapshotStateList<Int>,
     canStand: (Float) -> Boolean,
-    settle: (Float) -> Float,
     roomPx: Float,
     working: Boolean,
 ) {
@@ -207,48 +301,24 @@ private fun PetOne(
         runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.pet_props)?.asImageBitmap() }.getOrNull()
     }
     var tick by remember(index) { mutableIntStateOf(index * 9) }
-    var cheer by remember(index) { mutableIntStateOf(0) }
-    var held by remember(index) { mutableStateOf(false) }
     var facing by remember(index) { mutableIntStateOf(1) }
     var goal by remember(index) { mutableFloatStateOf(Float.NaN) }
-    var air by remember(index) { mutableFloatStateOf(0f) }
-    var fall by remember(index) { mutableFloatStateOf(0f) }
-    var squash by remember(index) { mutableIntStateOf(0) }
     var propIdx by remember(index) { mutableIntStateOf(-1) }
     var propTicks by remember(index) { mutableIntStateOf(0) }
-
     val stepPx = with(density) { 1.4.dp.toPx() }
-    val liftPx = with(density) { 24.dp.toPx() }
-    val gravity = with(density) { 1.7.dp.toPx() }
 
     LaunchedEffect(index, roomPx) {
         while (true) {
             delay(PET_TICK)
             tick++
-            // Gravity: while not held, anything in the air falls back to the row.
-            if (!held && (air > 0f || fall > 0f)) {
-                fall += gravity
-                air -= fall
-                if (air <= 0f) {
-                    air = 0f
-                    if (fall > gravity * 2.2f) squash = 2
-                    fall = 0f
-                    onX(settle(xGet()))
-                }
-            }
-            if (squash > 0) squash--
-            if (propTicks > 0) {
-                propTicks--
-                if (propTicks == 0) propIdx = -1
-            }
-            if (held) continue
-            if (cheer > 0) {
-                cheer--
+            if (cheers[index] > 0) {
+                cheers[index] -= 1
                 continue
             }
+            if (PetGrip.species == index) continue
+            val here = xs[index]
             val target = goal
             if (!target.isNaN()) {
-                val here = xGet()
                 val d = target - here
                 if (abs(d) <= stepPx) {
                     goal = Float.NaN
@@ -256,7 +326,7 @@ private fun PetOne(
                     // The sheets are drawn facing left, so walking right needs the mirror.
                     facing = if (d > 0f) -1 else 1
                     val next = (here + if (d > 0f) stepPx else -stepPx).coerceIn(0f, roomPx)
-                    if (canStand(next)) onX(next) else goal = Float.NaN
+                    if (canStand(next)) xs[index] = next else goal = Float.NaN
                 }
             } else if (!working && Random.nextFloat() < 0.012f) {
                 goal = Random.nextFloat() * roomPx
@@ -265,9 +335,18 @@ private fun PetOne(
                 propIdx = Random.nextInt(PROP_CELLS)
                 propTicks = 30 + Random.nextInt(30)
             }
+            if (propTicks > 0) {
+                propTicks--
+                if (propTicks == 0) propIdx = -1
+            }
         }
     }
 
+    val held = PetGrip.species == index
+    val cheer = cheers[index]
+    val x = xs[index]
+    val air = airs[index]
+    val squash = squashes[index]
     val walking = !held && !goal.isNaN()
     val pose = when {
         held -> POSE_PEEK
@@ -282,55 +361,9 @@ private fun PetOne(
 
     Canvas(
         Modifier
-            .offset { IntOffset(xNow.roundToInt(), -air.roundToInt()) }
+            .offset { IntOffset(x.roundToInt(), -air.roundToInt()) }
             .width(petWidth)
-            .height(PET_HEIGHT)
-            .pointerInput(index, roomPx) {
-                // One handler for tap and drag. Two separate detectors fight over the same down
-                // event (the drag one loses when the tap one consumes it), and the navigation
-                // drawer would win the horizontal drag. Consuming the down here claims it first.
-                val claim = 3.dp.toPx()
-                awaitPointerEventScope {
-                    while (true) {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        down.consume()
-                        var dragging = false
-                        var last = down.position
-                        var done = false
-                        while (!done) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!dragging && (change.position.x - down.position.x).absoluteValue > claim) {
-                                dragging = true
-                                held = true
-                                goal = Float.NaN
-                                PetGrip.species = index
-                                fall = 0f
-                                if (air < liftPx) air = liftPx
-                            }
-                            if (dragging) {
-                                change.consume()
-                                onX((xGet() + (change.position.x - last.x)).coerceIn(0f, roomPx))
-                            }
-                            last = change.position
-                            if (!change.pressed) {
-                                change.consume()
-                                done = true
-                            }
-                        }
-                        if (dragging) {
-                            held = false
-                            PetGrip.species = -1
-                            fall = 0f
-                            onX(settle(xGet()))
-                            PetState.save(context, index, (xGet() / roomPx).coerceIn(0f, 1f))
-                        } else {
-                            cheer = 9
-                            goal = Float.NaN
-                        }
-                    }
-                }
-            },
+            .height(PET_HEIGHT),
     ) {
         val sheetNow = sheet ?: return@Canvas
         val cellW = sheetNow.width / PET_COLS.toFloat()
