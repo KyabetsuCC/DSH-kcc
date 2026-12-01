@@ -108,6 +108,9 @@ const skip = (k) => console.log('SKIP     ' + path.relative(root, files[k]));
   else {
     let n = s;
 
+    // accent-hue: the page needs a float slider state.
+    n = n.replace('import androidx.compose.runtime.mutableStateOf', 'import androidx.compose.runtime.mutableFloatStateOf\nimport androidx.compose.runtime.mutableStateOf');
+
     // flat-labels: the segmented control already shows the choice, so the right-hand value is noise.
     n = n.replace('                Text(stringResource(when (s.lead) { 0 -> R.string.set_lead_tight; 2 -> R.string.set_lead_loose; else -> R.string.set_lead_normal }), style = DshType.xs13, color = Dsh.colors.labelSecondary)\n', '');
     n = n.replace('                Text(stringResource(if (s.focusThink) R.string.set_think_focus else R.string.set_think_dsh), style = DshType.xs13, color = Dsh.colors.labelSecondary)\n', '');
@@ -168,7 +171,7 @@ const skip = (k) => console.log('SKIP     ' + path.relative(root, files[k]));
       '        Text(stringResource(R.string.accent_hue_desc), style = DshType.xxs12, color = c.labelTertiary)',
       '        Spacer(Modifier.height(10.dp))',
       '        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {',
-      '            Box(Modifier.size(34.dp).clip(CircleShape).background(current).border(Hairline, c.borderL2, CircleShape))',
+      '            Box(Modifier.size(34.dp).clip(CircleShape).background(current).border(0.5.dp, c.borderL2, CircleShape))',
       '            Column(Modifier.weight(1f)) {',
       '                Text(stringResource(R.string.accent_hue), style = DshType.s14m, color = c.labelPrimary)',
       '                Text(stringResource(R.string.accent_hue_value, hueDraft.toInt()), style = DshType.xxs12, color = c.labelTertiary)',
