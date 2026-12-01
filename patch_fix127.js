@@ -24,16 +24,16 @@ rep(F, 'Row(Modifier.padding(horizontal = 2.dp).padding(bottom = if (compact) 6.
 rep(F, 'Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).pressable(onClick, Radius.md).padding(horizontal = 8.dp, vertical = 7.dp),',
   'Row(Modifier.fillMaxWidth().heightIn(min = if (' + C + ') 28.dp else 40.dp).pressable(onClick, Radius.md).padding(horizontal = 8.dp, vertical = if (' + C + ') 2.dp else 7.dp), // compact-tight:', true);
 
-// session row height + title size
+// session row height (no trailing comment: the modifier chain continues on the next line)
 rep(F, 'Row(Modifier.fillMaxWidth().heightIn(min = if (io.github.jackwener.dsh.core.data.UiPrefs.compactDrawer) 34.dp else 44.dp).clip(Radius.md).background(if (selected) c.sidebarActive else androidx.compose.ui.graphics.Color.Transparent)',
-  'Row(Modifier.fillMaxWidth().heightIn(min = if (' + C + ') 28.dp else 44.dp).clip(Radius.md).background(if (selected) c.sidebarActive else androidx.compose.ui.graphics.Color.Transparent) // compact-tight:');
+  'Row(Modifier.fillMaxWidth().heightIn(min = if (' + C + ') 28.dp else 44.dp).clip(Radius.md).background(if (selected) c.sidebarActive else androidx.compose.ui.graphics.Color.Transparent)');
 
 rep(F, 'Text(s.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f), style = DshType.s14.copy(lineHeight = DshType.xs13.lineHeight),',
-  'Text(s.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f), style = (if (' + C + ') DshType.xs13 else DshType.s14).copy(lineHeight = DshType.xs13.lineHeight), // compact-tight:');
+  'Text(s.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f), style = (if (' + C + ') DshType.xs13 else DshType.s14).copy(lineHeight = DshType.xs13.lineHeight),');
 
-// folder header
+// folder header (again: the chain continues, so no trailing comment)
 rep(F, 'Modifier.fillMaxWidth().heightIn(min = 34.dp).clip(Radius.sm).background(if (highlight) c.hoverSolid else androidx.compose.ui.graphics.Color.Transparent, Radius.sm)',
-  'Modifier.fillMaxWidth().heightIn(min = if (' + C + ') 24.dp else 34.dp).clip(Radius.sm).background(if (highlight) c.hoverSolid else androidx.compose.ui.graphics.Color.Transparent, Radius.sm) // compact-tight:');
+  'Modifier.fillMaxWidth().heightIn(min = if (' + C + ') 24.dp else 34.dp).clip(Radius.sm).background(if (highlight) c.hoverSolid else androidx.compose.ui.graphics.Color.Transparent, Radius.sm)');
 
 if (bad) { console.log('FAILED ' + bad); process.exit(1); }
 console.log('patch_fix127 done');
