@@ -126,6 +126,20 @@ object CostBook {
         }
     }
 
+    /** price-book: today keeps moving, so its number is rewritten on every look instead of frozen once. */
+    @Synchronized
+    fun put(ctx: android.content.Context, day: String, model: String, usd: Double) {
+        load(ctx)
+        val k = "$day|$model"
+        if (frozen[k] == usd) return
+        frozen = frozen + (k to usd)
+        runCatching {
+            val o = org.json.JSONObject()
+            frozen.forEach { (key, v) -> o.put(key, v) }
+            file(ctx).writeText(o.toString())
+        }
+    }
+
     private fun priceFile(ctx: android.content.Context) = java.io.File(ctx.filesDir, "prices.json")
 
     @Synchronized
