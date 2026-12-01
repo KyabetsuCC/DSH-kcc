@@ -98,11 +98,19 @@ fun UsagePage(vm: UsageViewModel = hiltViewModel()) {
     // price-book: a day+model is priced once, then frozen.
     val priceCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(modelDays) {
+        // today-live: a finished day is frozen once; today keeps being re-priced, so the two tabs agree.
+        val todayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
         Pricing.dayCosts = modelDays.groupBy { it.day }.mapValues { (day, rows) ->
             rows.sumOf { row ->
                 val cached = row.cachedTokens.coerceAtMost(row.inputTokens)
                 val usage = Usage(uncached = (row.inputTokens - cached).coerceAtLeast(0), output = row.outputTokens, cacheRead = cached)
-                CostBook.get(priceCtx, day, row.model) ?: Pricing.cost(usage, row.model)?.also { CostBook.freeze(priceCtx, day, row.model, it) } ?: 0.0
+                if (day == todayKey) {
+                    val live = Pricing.cost(usage, row.model) ?: 0.0
+                    CostBook.put(priceCtx, day, row.model, live)
+                    live
+                } else {
+                    CostBook.get(priceCtx, day, row.model) ?: Pricing.cost(usage, row.model)?.also { CostBook.freeze(priceCtx, day, row.model, it) } ?: 0.0
+                }
             }
         }
     }
