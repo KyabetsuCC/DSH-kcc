@@ -127,15 +127,17 @@ private object PetGrip {
  * to use and when to wander off.
  */
 private class PetShelf {
-    val x = List(4) { mutableFloatStateOf(0f) }
-    val air = List(4) { mutableFloatStateOf(0f) }
-    val bob = List(4) { mutableFloatStateOf(0f) }
-    val squash = List(4) { mutableFloatStateOf(0f) }
-    val cheer = List(4) { mutableFloatStateOf(0f) }
-    val pose = List(4) { mutableIntStateOf(POSE_IDLE) }
-    val frame = List(4) { mutableIntStateOf(0) }
-    val facing = List(4) { mutableIntStateOf(1) }
-    val prop = List(4) { mutableIntStateOf(-1) }
+    /** Frame counter: bumped once per frame so layout and draw know the shelf moved. */
+    var rev by mutableIntStateOf(0)
+    val x = FloatArray(4)
+    val air = FloatArray(4)
+    val bob = FloatArray(4)
+    val squash = FloatArray(4)
+    val cheer = FloatArray(4)
+    val pose = IntArray(4) { POSE_IDLE }
+    val frame = IntArray(4)
+    val facing = IntArray(4) { 1 }
+    val prop = IntArray(4) { -1 }
     val vy = FloatArray(4)
     val phase = FloatArray(4)
     val left = FloatArray(4)
@@ -286,6 +288,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         }
                     }
                 }
+                shelf.rev++
             }
         }
     }
@@ -406,10 +409,16 @@ private fun PetOne(index: Int, shelf: PetShelf) {
 
     Canvas(
         Modifier
-            .offset { IntOffset(shelf.x[index].roundToInt(), -(shelf.air[index] + shelf.bob[index]).roundToInt()) }
+            .offset {
+                // Reading the frame counter here makes layout follow the shelf every frame.
+                shelf.rev.let {
+                    IntOffset(shelf.x[index].roundToInt(), -(shelf.air[index] + shelf.bob[index]).roundToInt())
+                }
+            }
             .width(petWidth)
             .height(PET_HEIGHT),
     ) {
+        if (shelf.rev < 0) return@Canvas
         val sheetNow = sheet ?: return@Canvas
         val cellW = sheetNow.width / PET_COLS.toFloat()
         val cellH = sheetNow.height / PET_ROWS.toFloat()
