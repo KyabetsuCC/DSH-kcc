@@ -10,6 +10,8 @@ if (s.includes('// accent-family:')) {
   console.log('SKIP     ' + path.relative(root, f));
   process.exit(0);
 }
+if (!s.includes('import androidx.compose.ui.graphics.luminance'))
+  s = s.replace('import androidx.compose.ui.graphics.Color', 'import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.luminance');
 const old = [
   '    val colors = if (accentIndex == 0 && accentHue < 0) base else base.copy(',
   '        business = accentMain,',
@@ -19,7 +21,7 @@ const old = [
 if (!s.includes(old)) throw new Error('missing anchor: accent colours');
 const nw = [
   '    // accent-family: switches, the primary button and links ride the same accent.',
-  '    val onAccent = if (androidx.compose.ui.graphics.luminance(accentMain) > 0.55f) androidx.compose.ui.graphics.Color(0xFF111111)',
+  '    val onAccent = if (accentMain.luminance() > 0.55f) androidx.compose.ui.graphics.Color(0xFF111111)',
   '        else androidx.compose.ui.graphics.Color.White',
   '    val colors = if (accentIndex == 0 && accentHue < 0) base else base.copy(',
   '        business = accentMain,',
