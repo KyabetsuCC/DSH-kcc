@@ -101,7 +101,6 @@ fun UsagePage(vm: UsageViewModel = hiltViewModel()) {
         }
     }
     // price-book: the editable price table lives on its own page.
-    val priceCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) { CostBook.loadPrices(priceCtx) }
     var pricePage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     SettingsCard {
