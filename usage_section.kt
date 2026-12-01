@@ -111,7 +111,8 @@ fun UsagePage(vm: UsageViewModel = hiltViewModel()) {
             trailing = { io.github.jackwener.dsh.core.designsystem.DIcon(io.github.jackwener.dsh.R.drawable.dsw_chevron_right_outline, size = 14.dp, tint = Dsh.colors.labelTertiary) },
         )
     }
-    if (pricePage) PriceBookPage(onClose = { pricePage = false })
+    // price-book-own: only the models this phone actually used show up.
+    if (pricePage) PriceBookPage(known = modelDays.map { it.model }.distinct().sorted(), onClose = { pricePage = false })
 
     if (days.isEmpty()) {
         SettingsGroupTitle(stringResource(R.string.usage_today))
@@ -579,7 +580,7 @@ private fun monthCost(days: List<UsageEntity>): String {
 
 // price-book: one row per model, three numbers: input / cached input / output, USD per million tokens.
 @Composable
-private fun PriceBookPage(onClose: () -> Unit) {
+private fun PriceBookPage(known: List<String>, onClose: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var draft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Pricing.customPrices()) }
     var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -599,7 +600,10 @@ private fun PriceBookPage(onClose: () -> Unit) {
         Text(stringResource(R.string.price_book_hint), style = DshType.xxs12, color = Dsh.colors.labelTertiary)
         Spacer(Modifier.height(8.dp))
         Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-            Pricing.knownIds().forEach { id ->
+            if (known.isEmpty()) {
+                Text(stringResource(R.string.price_book_empty), style = DshType.xs13, color = Dsh.colors.labelTertiary)
+            }
+            known.forEach { id ->
                 val cur = draft[id] ?: Pricing.priceOf(id) ?: ModelPrice(0.0, 0.0, 0.0)
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(id, style = DshType.xs13, color = Dsh.colors.labelPrimary, modifier = Modifier.weight(1.2f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
