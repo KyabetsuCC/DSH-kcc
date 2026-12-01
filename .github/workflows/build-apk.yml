@@ -295,6 +295,11 @@ jobs:
           node patch_fix127.js
           node patch_fix128.js
           node patch_fix129.js
+          node patch_fix130.js
+          node patch_fix131.js
+          node patch_fix132.js
+          node patch_fix133.js
+          node patch_fix134.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -418,6 +423,12 @@ jobs:
           grep -c "copy-solid" app/src/main/java/io/github/jackwener/dsh/feature/conversation/CopyPage.kt
           grep -c "input-ink" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
           grep -c "positionInWindow" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt
+          grep -c "drawer-dim" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt
+          grep -c "drawer-flat-title" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt
+          grep -c "bubble-border" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
+          grep -c "resume-last" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ConversationViewModel.kt
+          grep -c "BorderHueRow" app/src/main/java/io/github/jackwener/dsh/feature/settings/BallLook.kt
+          grep -c "bubble_border_setting" app/src/main/res/values/strings.xml
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
