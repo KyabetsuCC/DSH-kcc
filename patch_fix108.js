@@ -95,11 +95,10 @@ const skip = (k) => console.log('SKIP     ' + path.relative(root, files[k]));
   const s = rd('content');
   if (s.includes(MARK)) skip('content');
   else {
-    let n = s.replace('    // font-scale-live: the reading size is applied once, as a density on the chat stream.\n    val body = bodyBase.copy(color = color)',
-      '    // font-scale-live: the reading size is applied once, as a density on the chat stream.\n' +
-      '    ' + MARK + ' line height is a user choice now.\n' +
-      '    val body = bodyBase.copy(color = color, lineHeight = bodyBase.lineHeight * io.github.jackwener.dsh.core.data.UiPrefs.leadScale)');
-    if (!n.includes('leadScale')) throw new Error('missing anchor: body style');
+    const re = /    val body = bodyBase\.copy\(color = color\)([^\n]*)\n/;
+    if (!re.test(s)) throw new Error('missing anchor: body style');
+    const n = s.replace(re, '    ' + MARK + ' line height is a user choice now.\n' +
+      '    val body = bodyBase.copy(color = color, lineHeight = bodyBase.lineHeight * io.github.jackwener.dsh.core.data.UiPrefs.leadScale)$1\n');
     wr('content', n);
   }
 }
