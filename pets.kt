@@ -4,12 +4,15 @@
  *
  * The sprites are 160×55 px sheets: 5 pose rows (idle, walk, happy, sleep, peek) × 8 frames of
  * 20×11 px, drawn at native resolution with nearest-neighbour filtering so the pixels stay
- * crisp at any density. Hand-drawn here, no assets from upstream.
+ * crisp at any density.
  *
- * Companions stand along the top edge of the composer, spread evenly at first, remember where
- * they were dragged, and now and then stroll to a new spot with the walk cycle, facing the way
- * they go. They keep a body's width between them, so a walker stops at its neighbour instead of
- * standing inside it.
+ * Motion runs on the frame clock, not on a 100 ms timer: positions are integrated with the real
+ * delta between frames, so walking and the drop after a lift are smooth instead of stepping ten
+ * times a second.
+ *
+ * Companions stand along the top edge of the composer, remember where they were dragged, and
+ * now and then stroll to a new spot with the walk cycle, facing the way they go. They keep a
+ * body's width between them, so a walker stops at its neighbour instead of standing inside it.
  *
  * Dragging is handled by the row itself, not by the moving sprite: one stationary node receives
  * the press, finds whichever companion is under the finger, and from then on owns the gesture.
@@ -17,7 +20,11 @@
  * the delta and make the sprite jitter), and it means a press lands on the companion you see
  * rather than on whatever box it happens to be drawn in. Lifted off its feet, a companion can be
  * carried over the others; when the finger lets go gravity drops it back onto the composer,
- * where it settles beside whoever is already there. Every few seconds the pile is reshuffled.
+ * where it lands with a small squash and settles beside whoever is already there.
+ *
+ * On its own a companion picks a mood every few seconds: a stroll, a look around, a nap, a prop
+ * to fiddle with, or just standing there. While the agent works it bobs on the spot like it is
+ * typing, and when a turn finishes the whole shelf cheers.
  */
 package io.github.jackwener.dsh.feature.conversation
 
@@ -36,11 +43,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -58,8 +64,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.random.Random
-import kotlinx.coroutines.delay
 
 private const val PET_COLS = 8
 private const val PET_ROWS = 5
@@ -70,9 +76,15 @@ private const val POSE_WALK = 1
 private const val POSE_HAPPY = 2
 private const val POSE_SLEEP = 3
 private const val POSE_PEEK = 4
-private const val PET_TICK = 100L
 private const val PROP_CELLS = 4
 private val PET_HEIGHT = 26.dp
+
+/* What a companion is up to while nobody is holding it. */
+private const val DO_WAIT = 0
+private const val DO_STROLL = 1
+private const val DO_LOOK = 2
+private const val DO_NAP = 3
+private const val DO_PROP = 4
 
 /** The four species, in bit order: 0 clawd, 1 cat, 2 dragon, 3 whale. */
 private val PET_SHEETS = intArrayOf(
@@ -109,6 +121,28 @@ private object PetGrip {
     var species by mutableStateOf(-1)
 }
 
+/**
+ * Every mutable bit of one companion. Positions and heights are frame-driven float states, so the
+ * draw pass follows the finger and gravity smoothly; the behaviour clock decides which pose row
+ * to use and when to wander off.
+ */
+private class PetShelf {
+    val x = List(4) { mutableFloatStateOf(0f) }
+    val air = List(4) { mutableFloatStateOf(0f) }
+    val bob = List(4) { mutableFloatStateOf(0f) }
+    val squash = List(4) { mutableFloatStateOf(0f) }
+    val cheer = List(4) { mutableFloatStateOf(0f) }
+    val pose = List(4) { mutableIntStateOf(POSE_IDLE) }
+    val frame = List(4) { mutableIntStateOf(0) }
+    val facing = List(4) { mutableIntStateOf(1) }
+    val prop = List(4) { mutableIntStateOf(-1) }
+    val vy = FloatArray(4)
+    val phase = FloatArray(4)
+    val left = FloatArray(4)
+    val goal = FloatArray(4) { Float.NaN }
+    val doing = IntArray(4)
+}
+
 @Composable
 fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     if (!io.github.jackwener.dsh.core.data.UiPrefs.petsOn) return
@@ -129,56 +163,143 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     // One body's width of breathing room: how close two companions may stand.
     val gapPx = petWidthPx * 0.72f
     val liftPx = with(density) { 26.dp.toPx() }
-    val gravity = with(density) { 1.7.dp.toPx() }
-    // One place per species, kept here so a companion can see its neighbours.
-    val xs = remember(mask) { mutableStateListOf(-1f, -1f, -1f, -1f) }
-    val airs = remember(mask) { mutableStateListOf(0f, 0f, 0f, 0f) }
-    val falls = remember(mask) { mutableStateListOf(0f, 0f, 0f, 0f) }
-    val squashes = remember(mask) { mutableStateListOf(0, 0, 0, 0) }
-    val cheers = remember(mask) { mutableStateListOf(0, 0, 0, 0) }
+    val gravity = with(density) { 2600.dp.toPx() }
+    val walkPx = with(density) { 20.dp.toPx() }
+    val shelf = remember(mask) { PetShelf() }
+
+    fun free(i: Int, v: Float): Boolean = shown.all { o -> o == i || abs(shelf.x[o] - v) >= gapPx }
 
     fun settleFor(i: Int, v: Float): Float {
         var out = v
         shown.forEach { o ->
-            if (o != i && abs(xs[o] - out) < gapPx) out = xs[o] + if (out >= xs[o]) gapPx else -gapPx
+            if (o != i && abs(shelf.x[o] - out) < gapPx) out = shelf.x[o] + if (out >= shelf.x[o]) gapPx else -gapPx
         }
         return out.coerceIn(0f, roomPx)
+    }
+
+    fun plan(i: Int, work: Boolean) {
+        // A nap is only worth taking when nothing is happening; otherwise stay alert.
+        val roll = Random.nextFloat()
+        when {
+            roll < 0.30f -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 0.9f + Random.nextFloat() * 1.8f }
+            roll < 0.58f -> {
+                shelf.doing[i] = DO_STROLL
+                shelf.goal[i] = (0.02f + Random.nextFloat() * 0.96f) * roomPx
+                shelf.left[i] = 4f
+            }
+            roll < 0.76f -> { shelf.doing[i] = DO_LOOK; shelf.left[i] = 0.9f + Random.nextFloat() * 1.1f }
+            roll < 0.88f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 3.5f + Random.nextFloat() * 3.5f }
+            roll < 0.97f -> {
+                shelf.doing[i] = DO_PROP
+                shelf.prop[i] = Random.nextInt(PROP_CELLS)
+                shelf.left[i] = 2f + Random.nextFloat() * 2f
+            }
+            else -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 1.4f }
+        }
+        if (shelf.doing[i] != DO_STROLL) shelf.goal[i] = Float.NaN
     }
 
     LaunchedEffect(mask, roomPx) {
         shown.forEachIndexed { k, i ->
             val saved = PetState.saved(i)
             val f = if (saved < 0f) (if (n == 1) 0.55f else 0.12f + k.toFloat() * (0.76f / (n - 1))) else saved
-            xs[i] = (f * roomPx).coerceIn(0f, roomPx)
+            shelf.x[i] = (f * roomPx).coerceIn(0f, roomPx)
+            shelf.left[i] = 0.3f + Random.nextFloat() * 1.6f
+            shelf.phase[i] = Random.nextFloat() * 3f
         }
     }
-    // Gravity for the whole row: only the lifted or newly dropped companion moves.
-    LaunchedEffect(mask, roomPx) {
+    // One frame loop for the whole shelf: gravity, strolling, moods and the animation clock.
+    LaunchedEffect(mask, roomPx, working) {
+        var last = 0L
         while (true) {
-            delay(PET_TICK)
-            PET_SHEETS.indices.forEach { i ->
-                if (PetGrip.species == i) {
-                    if (airs[i] < liftPx) airs[i] = liftPx
-                    falls[i] = 0f
-                } else if (airs[i] > 0f) {
-                    falls[i] += gravity
-                    airs[i] -= falls[i]
-                    if (airs[i] <= 0f) {
-                        airs[i] = 0f
-                        if (falls[i] > gravity * 2.2f) squashes[i] = 2
-                        falls[i] = 0f
-                        xs[i] = settleFor(i, xs[i])
+            withFrameNanos { now ->
+                val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000.0).toFloat().coerceIn(0.001f, 0.05f)
+                last = now
+                shown.forEach { i ->
+                    shelf.phase[i] += dt
+                    if (shelf.cheer[i] > 0f) shelf.cheer[i] = (shelf.cheer[i] - dt).coerceAtLeast(0f)
+                    if (shelf.squash[i] > 0f) shelf.squash[i] = (shelf.squash[i] - dt / 0.20f).coerceAtLeast(0f)
+                    // Height: held up by the finger, otherwise falling under gravity.
+                    if (PetGrip.species == i) {
+                        shelf.air[i] = liftPx
+                        shelf.vy[i] = 0f
+                    } else if (shelf.air[i] > 0f || shelf.vy[i] != 0f) {
+                        shelf.vy[i] += gravity * dt
+                        shelf.air[i] -= shelf.vy[i] * dt
+                        if (shelf.air[i] <= 0f) {
+                            shelf.air[i] = 0f
+                            if (shelf.vy[i] > gravity * 0.10f) shelf.squash[i] = 1f
+                            shelf.vy[i] = 0f
+                            shelf.x[i] = settleFor(i, shelf.x[i])
+                        }
+                    }
+                    if (PetGrip.species == i) {
+                        shelf.pose[i] = POSE_PEEK
+                        shelf.frame[i] = ((shelf.phase[i] / 0.24f).toInt()) % PET_COLS
+                        shelf.bob[i] = 0f
+                        return@forEach
+                    }
+                    // Strolling towards a goal, one step per frame.
+                    val g = shelf.goal[i]
+                    if (!g.isNaN()) {
+                        val d = g - shelf.x[i]
+                        val step = walkPx * dt
+                        if (abs(d) <= step) {
+                            shelf.x[i] = g
+                            shelf.goal[i] = Float.NaN
+                        } else {
+                            shelf.facing[i] = if (d > 0f) -1 else 1
+                            val nx = (shelf.x[i] + if (d > 0f) step else -step).coerceIn(0f, roomPx)
+                            if (free(i, nx)) shelf.x[i] = nx else shelf.goal[i] = Float.NaN
+                        }
+                    }
+                    // Mood clock.
+                    shelf.left[i] -= dt
+                    if (shelf.left[i] <= 0f) plan(i, working)
+                    if (shelf.doing[i] == DO_WAIT && Random.nextFloat() < dt * 0.25f) shelf.doing[i] = DO_LOOK
+                    // Which row of the sheet to draw, and how fast to cycle its frames.
+                    val busy = working && shelf.cheer[i] <= 0f
+                    if (shelf.cheer[i] > 0f) {
+                        shelf.pose[i] = POSE_HAPPY
+                        shelf.frame[i] = ((shelf.phase[i] / 0.12f).toInt()) % PET_COLS
+                        shelf.bob[i] = if (shelf.air[i] > 0f) 0f else (sin(shelf.phase[i] * 12f).absoluteValue * 1.4f) * density.density
+                    } else if (!shelf.goal[i].isNaN()) {
+                        shelf.pose[i] = POSE_WALK
+                        shelf.frame[i] = ((shelf.phase[i] / 0.10f).toInt()) % PET_COLS
+                        shelf.bob[i] = 0f
+                    } else when (shelf.doing[i]) {
+                        DO_NAP -> {
+                            shelf.pose[i] = POSE_SLEEP
+                            shelf.frame[i] = ((shelf.phase[i] / 0.30f).toInt()) % PET_COLS
+                            shelf.bob[i] = 0f
+                        }
+                        DO_LOOK, DO_PROP -> {
+                            shelf.pose[i] = POSE_PEEK
+                            shelf.frame[i] = ((shelf.phase[i] / 0.18f).toInt()) % PET_COLS
+                            shelf.bob[i] = 0f
+                        }
+                        else -> {
+                            shelf.pose[i] = if (busy) POSE_HAPPY else POSE_IDLE
+                            shelf.frame[i] = ((shelf.phase[i] / (if (busy) 0.13f else 0.20f)).toInt()) % PET_COLS
+                            // While the agent works, bob on the spot as if typing.
+                            shelf.bob[i] = if (busy) (sin(shelf.phase[i] * 7.5f).absoluteValue * 1.1f) * density.density else 0f
+                        }
                     }
                 }
-                if (squashes[i] > 0) squashes[i] -= 1
             }
         }
+    }
+    // When a turn ends, the companions that were bobbing along all celebrate for a moment.
+    var wasWorking by remember { mutableStateOf(working) }
+    LaunchedEffect(working) {
+        if (wasWorking && !working) shown.forEach { shelf.cheer[it] = 1.5f }
+        wasWorking = working
     }
     // Who stands in front is reshuffled now and then, so overlaps are not always the same way.
     var order by remember(mask) { mutableStateOf(shown.indices.toList()) }
     LaunchedEffect(mask) {
         while (true) {
-            delay(2400L + Random.nextLong(1800L))
+            kotlinx.coroutines.delay(2400L + Random.nextLong(1800L))
             order = order.shuffled()
         }
     }
@@ -197,7 +318,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var grabbed = -1
                         shown.forEach { i ->
-                            if (down.position.x >= xs[i] && down.position.x <= xs[i] + petWidthPx) grabbed = i
+                            if (down.position.x >= shelf.x[i] && down.position.x <= shelf.x[i] + petWidthPx) grabbed = i
                         }
                         // Empty space between companions: leave the gesture to the screen behind.
                         if (grabbed < 0) continue
@@ -212,11 +333,12 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             if (!dragging && (change.position.x - down.position.x).absoluteValue > claim) {
                                 dragging = true
                                 PetGrip.species = who
-                                falls[who] = 0f
+                                shelf.vy[who] = 0f
+                                shelf.goal[who] = Float.NaN
                             }
                             if (dragging) {
                                 change.consume()
-                                xs[who] = (xs[who] + (change.position.x - last.x)).coerceIn(0f, roomPx)
+                                shelf.x[who] = (shelf.x[who] + (change.position.x - last.x)).coerceIn(0f, roomPx)
                             }
                             last = change.position
                             if (!change.pressed) {
@@ -226,10 +348,11 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         }
                         if (dragging) {
                             PetGrip.species = -1
-                            xs[who] = settleFor(who, xs[who])
-                            PetState.save(context, who, (xs[who] / roomPx).coerceIn(0f, 1f))
+                            shelf.x[who] = settleFor(who, shelf.x[who])
+                            PetState.save(context, who, (shelf.x[who] / roomPx).coerceIn(0f, 1f))
                         } else {
-                            cheers[who] = 9
+                            shelf.cheer[who] = 1.4f
+                            shelf.prop[who] = Random.nextInt(PROP_CELLS)
                         }
                     }
                 }
@@ -237,20 +360,10 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     ) {
         drawOrder.forEach { k ->
             val i = shown[k]
-            val here = xs[i]
-            if (here >= 0f) {
+            if (shelf.x[i] >= 0f) {
                 // A stable key per species: reshuffling the draw order must not reset a pet's state.
                 androidx.compose.runtime.key(i) {
-                    PetOne(
-                        index = i,
-                        xs = xs,
-                        airs = airs,
-                        squashes = squashes,
-                        cheers = cheers,
-                        canStand = { v -> shown.all { o -> o == i || abs(xs[o] - v) >= gapPx } },
-                        roomPx = roomPx,
-                        working = working,
-                    )
+                    PetOne(index = i, shelf = shelf)
                 }
             }
         }
@@ -281,18 +394,8 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
 }
 
 @Composable
-private fun PetOne(
-    index: Int,
-    xs: SnapshotStateList<Float>,
-    airs: SnapshotStateList<Float>,
-    squashes: SnapshotStateList<Int>,
-    cheers: SnapshotStateList<Int>,
-    canStand: (Float) -> Boolean,
-    roomPx: Float,
-    working: Boolean,
-) {
+private fun PetOne(index: Int, shelf: PetShelf) {
     val context = LocalContext.current
-    val density = LocalDensity.current
     val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
     val sheet: ImageBitmap? = remember(index) {
         runCatching { BitmapFactory.decodeResource(context.resources, PET_SHEETS[index])?.asImageBitmap() }.getOrNull()
@@ -300,86 +403,31 @@ private fun PetOne(
     val propSheet: ImageBitmap? = remember {
         runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.pet_props)?.asImageBitmap() }.getOrNull()
     }
-    var tick by remember(index) { mutableIntStateOf(index * 9) }
-    var facing by remember(index) { mutableIntStateOf(1) }
-    var goal by remember(index) { mutableFloatStateOf(Float.NaN) }
-    var propIdx by remember(index) { mutableIntStateOf(-1) }
-    var propTicks by remember(index) { mutableIntStateOf(0) }
-    val stepPx = with(density) { 1.4.dp.toPx() }
-
-    LaunchedEffect(index, roomPx) {
-        while (true) {
-            delay(PET_TICK)
-            tick++
-            if (cheers[index] > 0) {
-                cheers[index] -= 1
-                continue
-            }
-            if (PetGrip.species == index) continue
-            val here = xs[index]
-            val target = goal
-            if (!target.isNaN()) {
-                val d = target - here
-                if (abs(d) <= stepPx) {
-                    goal = Float.NaN
-                } else {
-                    // The sheets are drawn facing left, so walking right needs the mirror.
-                    facing = if (d > 0f) -1 else 1
-                    val next = (here + if (d > 0f) stepPx else -stepPx).coerceIn(0f, roomPx)
-                    if (canStand(next)) xs[index] = next else goal = Float.NaN
-                }
-            } else if (!working && Random.nextFloat() < 0.012f) {
-                goal = Random.nextFloat() * roomPx
-            }
-            if (propIdx < 0 && propTicks <= 0 && Random.nextFloat() < 0.0006f) {
-                propIdx = Random.nextInt(PROP_CELLS)
-                propTicks = 30 + Random.nextInt(30)
-            }
-            if (propTicks > 0) {
-                propTicks--
-                if (propTicks == 0) propIdx = -1
-            }
-        }
-    }
-
-    val held = PetGrip.species == index
-    val cheer = cheers[index]
-    val x = xs[index]
-    val air = airs[index]
-    val squash = squashes[index]
-    val walking = !held && !goal.isNaN()
-    val pose = when {
-        held -> POSE_PEEK
-        cheer > 0 -> POSE_HAPPY
-        walking -> POSE_WALK
-        working -> POSE_HAPPY
-        tick % 2400 in 1500..1750 -> POSE_SLEEP
-        tick % 420 in 0..24 -> POSE_PEEK
-        else -> POSE_IDLE
-    }
-    val frame = (tick / 3) % PET_COLS
 
     Canvas(
         Modifier
-            .offset { IntOffset(x.roundToInt(), -air.roundToInt()) }
+            .offset { IntOffset(shelf.x[index].roundToInt(), -(shelf.air[index] + shelf.bob[index]).roundToInt()) }
             .width(petWidth)
             .height(PET_HEIGHT),
     ) {
         val sheetNow = sheet ?: return@Canvas
         val cellW = sheetNow.width / PET_COLS.toFloat()
         val cellH = sheetNow.height / PET_ROWS.toFloat()
-        val src = IntOffset((frame * cellW).toInt(), (pose.coerceIn(0, PET_ROWS - 1) * cellH).toInt())
+        val row = shelf.pose[index].coerceIn(0, PET_ROWS - 1)
+        val col = shelf.frame[index].coerceIn(0, PET_COLS - 1)
+        val src = IntOffset((col * cellW).toInt(), (row * cellH).toInt())
         val srcSize = IntSize(cellW.toInt(), cellH.toInt())
         val dst = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
-        val flipped = facing < 0
+        val flipped = shelf.facing[index] < 0 && shelf.pose[index] == POSE_WALK
         val centerPivot = Offset(size.width / 2f, size.height / 2f)
-        // Landing squash: the body dips for a couple of ticks.
-        if (squash > 0) {
-            scale(scaleX = 1f, scaleY = 0.82f, pivot = Offset(size.width / 2f, size.height)) {
-                petBody(sheetNow, src, srcSize, dst, flipped, centerPivot, propSheet, propIdx)
+        // Landing squash: the body dips and spreads for a moment.
+        val sq = shelf.squash[index]
+        if (sq > 0f) {
+            scale(scaleX = 1f + 0.12f * sq, scaleY = 1f - 0.22f * sq, pivot = Offset(size.width / 2f, size.height)) {
+                petBody(sheetNow, src, srcSize, dst, flipped, centerPivot, propSheet, shelf.prop[index])
             }
         } else {
-            petBody(sheetNow, src, srcSize, dst, flipped, centerPivot, propSheet, propIdx)
+            petBody(sheetNow, src, srcSize, dst, flipped, centerPivot, propSheet, shelf.prop[index])
         }
     }
 }
