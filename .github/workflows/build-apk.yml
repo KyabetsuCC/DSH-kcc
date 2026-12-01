@@ -307,6 +307,7 @@ jobs:
           node patch_fix139.js
           node patch_fix140.js
           node patch_fix141.js
+          node patch_fix142.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -446,6 +447,7 @@ jobs:
           grep -ac "bg-dim-full" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || echo "bg-dim-full: not seen"
           grep -ac "menu-crop" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || true
           grep -ac "accent-menu" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || echo "accent-menu: not seen"
+          grep -ac "menu-sub:" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || echo "menu-sub: not seen"
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
