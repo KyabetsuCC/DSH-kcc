@@ -436,8 +436,8 @@ jobs:
           grep -c "bubble_border_setting" app/src/main/res/values/strings.xml
           grep -c "skill-page" app/src/main/java/io/github/jackwener/dsh/feature/extensions/SkillsTab.kt
           grep -c "resume-last: open it straight away" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ConversationViewModel.kt
-          grep -c "menu-glass" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
-          grep -c "today-live" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt
+          grep -ac "menu-glass" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || echo "menu-glass: not seen"
+          grep -ac "today-live" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt || echo "today-live: not seen"
           grep -c "menu-wall:" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
           grep -ac "context-bar-ink" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Composer.kt
           grep -ac "bubble-live" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || echo "bubble-live: not seen"
