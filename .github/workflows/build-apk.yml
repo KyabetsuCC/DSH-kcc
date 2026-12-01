@@ -113,7 +113,7 @@ jobs:
           ls -l app/src/main/res/drawable-nodpi/
           # pet-stage: the four companion sheets (20 x 11 px cells, 8 frames x 5 poses) and the
           # prop strip (4 x 20 x 11 px cells: mug, letter, hourglass, fish dish).
-          for f in pet_clawd pet_cat pet_dragon pet_whale pet_props; do cp "custom/pets/$f.png" "app/src/main/res/drawable-nodpi/$f.png"; done
+          for f in pet_clawd pet_cat pet_dragon pet_whale pet_props pet_hab; do cp "custom/pets/$f.png" "app/src/main/res/drawable-nodpi/$f.png"; done
 
       - name: 换 App 图标
         run: |
@@ -319,6 +319,7 @@ jobs:
           node patch_fix147.js
           node patch_fix148.js
           node patch_fix149.js
+          node patch_fix150.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || true
@@ -428,6 +429,8 @@ jobs:
           grep -c "pet_mask" app/src/main/java/io/github/jackwener/dsh/core/data/SettingsRepository.kt || true
           grep -c "pet_props" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt || true
           grep -c "PetGrip" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt || true
+          grep -c "pet_hab" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt || true
+          grep -c "set_pets_plant" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
           grep -c "compactDrawer) 26.dp else 40.dp" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
           grep -c "compactDrawer) 19.dp else 44.dp" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
           grep -c "accent-rainbow" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
