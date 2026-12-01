@@ -25,7 +25,7 @@ const skip = (k) => console.log('SKIP     ' + path.relative(root, files[k]));
   else {
     let n = s;
     n = n.replace('var accent by mutableIntStateOf(0)',
-      MARK + ' one place for the chat line height.\nvar leadScale by mutableFloatStateOf(1.5f)');
+      'var accent by mutableIntStateOf(0)\n' + MARK + ' one place for the chat line height.\nvar leadScale by mutableFloatStateOf(1.5f)');
     if (!n.includes('leadScale')) throw new Error('missing anchor: accent');
     wr('prefs', n);
   }
