@@ -45,11 +45,20 @@ object Pricing {
     /** The model the open conversation runs; the cost rows price their tokens with it. */
     var model by mutableStateOf<String?>(null)
 
+    // price-book: prices the user typed win over the built-in table.
+    private var custom: Map<String, ModelPrice> = emptyMap()
+    fun setCustom(map: Map<String, ModelPrice>) { custom = map }
+    fun customPrices(): Map<String, ModelPrice> = custom
+    fun knownIds(): List<String> = (table.map { it.first } + custom.keys).distinct().sorted()
+    fun builtIn(id: String): ModelPrice? = table.firstOrNull { id == it.first }?.second
+
     fun priceOf(id: String?): ModelPrice? {
         val m = id?.lowercase() ?: return null
         if (m.isEmpty()) return null
         // "…-free" variants and the like cost nothing, whatever their base model's price is.
         if (m.contains("-free") || m.contains("free-") || m.endsWith("free")) return FREE
+        custom[id]?.let { return it }
+        custom[m]?.let { return it }
         return table.firstOrNull { m.contains(it.first) }?.second
     }
 
@@ -73,4 +82,80 @@ object Pricing {
         }
         return sym + body
     }
+}
+
+// price-book: money already counted stays counted. The first time a day+model shows up its cost is
+// written here, and every later read uses that number, so editing the price table cannot rewrite
+// what past days already cost.
+object CostBook {
+    private var frozen: Map<String, Double> = emptyMap()
+    private var loaded = false
+
+    private fun file(ctx: android.content.Context) = java.io.File(ctx.filesDir, "cost-book.json")
+
+    @Synchronized
+    fun load(ctx: android.content.Context) {
+        if (loaded) return
+        loaded = true
+        frozen = runCatching {
+            val f = file(ctx)
+            if (!f.exists()) return@runCatching emptyMap<String, Double>()
+            val o = org.json.JSONObject(f.readText())
+            val m = HashMap<String, Double>()
+            o.keys().forEach { k -> m[k] = o.optDouble(k, 0.0) }
+            m
+        }.getOrDefault(emptyMap())
+    }
+
+    @Synchronized
+    fun get(ctx: android.content.Context, day: String, model: String): Double? {
+        load(ctx)
+        return frozen["$day|$model"]
+    }
+
+    @Synchronized
+    fun freeze(ctx: android.content.Context, day: String, model: String, usd: Double) {
+        load(ctx)
+        val k = "$day|$model"
+        if (frozen.containsKey(k)) return
+        frozen = frozen + (k to usd)
+        runCatching {
+            val o = org.json.JSONObject()
+            frozen.forEach { (key, v) -> o.put(key, v) }
+            file(ctx).writeText(o.toString())
+        }
+    }
+
+    private fun priceFile(ctx: android.content.Context) = java.io.File(ctx.filesDir, "prices.json")
+
+    @Synchronized
+    fun loadPrices(ctx: android.content.Context) {
+        runCatching { if (priceFile(ctx).exists()) Pricing.setCustom(decode(priceFile(ctx).readText())) }
+    }
+
+    @Synchronized
+    fun savePrices(ctx: android.content.Context, map: Map<String, ModelPrice>) {
+        Pricing.setCustom(map)
+        runCatching { priceFile(ctx).writeText(encode(map)) }
+    }
+
+    fun decode(json: String?): Map<String, ModelPrice> = runCatching {
+        if (json.isNullOrBlank()) emptyMap<String, ModelPrice>() else {
+            val o = org.json.JSONObject(json)
+            val m = HashMap<String, ModelPrice>()
+            o.keys().forEach { k ->
+                val e = o.optJSONObject(k) ?: return@forEach
+                m[k] = ModelPrice(e.optDouble("i", 0.0), e.optDouble("c", 0.0), e.optDouble("o", 0.0))
+            }
+            m
+        }
+    }.getOrDefault(emptyMap())
+
+    fun encode(map: Map<String, ModelPrice>): String = runCatching {
+        val o = org.json.JSONObject()
+        map.forEach { (k, p) ->
+            o.put(k, org.json.JSONObject().put("i", p.input).put("c", p.cachedInput).put("o", p.output))
+        }
+        o.toString()
+    }.getOrDefault("{}")
 }
