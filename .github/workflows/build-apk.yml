@@ -274,6 +274,7 @@ jobs:
           node patch_fix106.js
           node patch_fix107.js
           node patch_fix108.js
+          node patch_fix109.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -364,6 +365,8 @@ jobs:
           grep -c "group-titles-restore" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
           grep -c "bg-page" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
           grep -c "read-lead" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
+          grep -c "price_book" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt
+          grep -c "CostBook" app/src/main/java/io/github/jackwener/dsh/core/session/Pricing.kt
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
