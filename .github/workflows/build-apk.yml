@@ -301,6 +301,7 @@ jobs:
           node patch_fix133.js
           node patch_fix134.js
           node patch_fix135.js
+          node patch_fix136.js
           node patch_fix82.js
           node patch_fix62.js
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
@@ -431,6 +432,7 @@ jobs:
           grep -c "BorderHueRow" app/src/main/java/io/github/jackwener/dsh/feature/settings/BallLook.kt
           grep -c "bubble_border_setting" app/src/main/res/values/strings.xml
           grep -c "skill-page" app/src/main/java/io/github/jackwener/dsh/feature/extensions/SkillsTab.kt
+          grep -c "resume-last: open it straight away" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ConversationViewModel.kt
 
       - name: 检查更新指向自己的仓库 + 版本号
         if: ${{ inputs.app_id != '' }}
