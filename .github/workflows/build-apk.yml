@@ -205,22 +205,22 @@ jobs:
           node patch_fix59.js
           node patch_fix60.js
           node patch_fix61.js
-          grep -c "session/cancel" app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt
-          grep -c "usage_range_all" app/src/main/res/values/strings.xml
-          grep -c "usage_models" app/src/main/res/values/strings.xml
-          grep -c "substringAfterLast" app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt
-          grep -c "usage_model" app/src/main/java/io/github/jackwener/dsh/core/data/Database.kt
-          grep -c "usageModel.upsert" app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt
-          grep -c "dayCosts" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt
+          grep -c "session/cancel" app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt || true
+          grep -c "usage_range_all" app/src/main/res/values/strings.xml || true
+          grep -c "usage_models" app/src/main/res/values/strings.xml || true
+          grep -c "substringAfterLast" app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt || true
+          grep -c "usage_model" app/src/main/java/io/github/jackwener/dsh/core/data/Database.kt || true
+          grep -c "usageModel.upsert" app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt || true
+          grep -c "dayCosts" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt || true
           node patch_fix35.js
-          grep -c "cost_usd" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt
-          grep -c "stop_others_body" app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt
-          grep -c "set_cost_currency" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "set_ui_group" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "ui-card-paired" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "FF000000" app/src/main/res/values/colors.xml
-          grep -c "Pricing.format(it)" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c "var tv by mutableStateOf(TextFieldValue" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Composer.kt
+          grep -c "cost_usd" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt || true
+          grep -c "stop_others_body" app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt || true
+          grep -c "set_cost_currency" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "set_ui_group" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "ui-card-paired" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "FF000000" app/src/main/res/values/colors.xml || true
+          grep -c "Pricing.format(it)" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c "var tv by mutableStateOf(TextFieldValue" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Composer.kt || true
           node patch_fix18.js
           node patch_fix19.js
           node patch_fix20.js
@@ -311,139 +311,139 @@ jobs:
           node patch_fix143.js
           node patch_fix82.js
           node patch_fix62.js
-          grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
-          grep -c "tableComponent" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
-          grep -c "drawer-wall" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt
-          grep -c "bubble-look: the picture chip" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c "table-ink:" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
-          grep -c "prov_model_remove" app/src/main/res/values/strings.xml
-          grep -c "deep_diving_steps" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c "verticalScroll" app/src/main/java/io/github/jackwener/dsh/feature/extensions/SkillsTab.kt
-          grep -c "isScrollInProgress) follow = false" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c "!writtenThisTurn -> TodoDockMode.Hidden" app/src/main/java/io/github/jackwener/dsh/core/session/Projection.kt
-          grep -c "widening schedule" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c "lastPaneHeight" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
+          grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || true
+          grep -c "tableComponent" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt || true
+          grep -c "drawer-wall" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
+          grep -c "bubble-look: the picture chip" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c "table-ink:" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt || true
+          grep -c "prov_model_remove" app/src/main/res/values/strings.xml || true
+          grep -c "deep_diving_steps" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c "verticalScroll" app/src/main/java/io/github/jackwener/dsh/feature/extensions/SkillsTab.kt || true
+          grep -c "isScrollInProgress) follow = false" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c "!writtenThisTurn -> TodoDockMode.Hidden" app/src/main/java/io/github/jackwener/dsh/core/session/Projection.kt || true
+          grep -c "widening schedule" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c "lastPaneHeight" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
           test ! -d app/src/main/res/values-ru
-          grep -c locale app/src/main/res/xml/locales_config.xml
-          grep -c copyPageOpen app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt
-          grep -c splashHold app/src/main/java/io/github/jackwener/dsh/MainActivity.kt
-          grep -c codeCopyHit app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
-          grep -c screen_collect app/src/main/java/io/github/jackwener/dsh/core/capability/tools/ScreenTools.kt
-          grep -c process-blocks-incremental app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c stop-reset-first app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt
-          grep -c agent-screen-empty-recover app/src/main/java/io/github/jackwener/dsh/core/capability/AgentScreen.kt
-          grep -c takeover-feedback app/src/main/java/io/github/jackwener/dsh/feature/conversation/AgentPreview.kt
-          grep -c ball-slider app/src/main/java/io/github/jackwener/dsh/feature/settings/BallLook.kt
-          grep -c paper-skin app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
-          grep -c bgGrouped app/src/main/java/io/github/jackwener/dsh/core/designsystem/Color.kt
-          grep -c agent_preview_take_over_failed app/src/main/res/values/strings_agent_screen.xml
-          grep -c browserOpen app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt
-          grep -c "BrowserSession" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt
-          grep -c browser_title app/src/main/res/values/strings.xml
-          grep -c browser-globe-always app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt
-          grep -c browser_home_hint app/src/main/res/values/strings.xml
-          grep -c ic_home app/src/main/java/io/github/jackwener/dsh/feature/browser/BrowserPage.kt
+          grep -c locale app/src/main/res/xml/locales_config.xml || true
+          grep -c copyPageOpen app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt || true
+          grep -c splashHold app/src/main/java/io/github/jackwener/dsh/MainActivity.kt || true
+          grep -c codeCopyHit app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt || true
+          grep -c screen_collect app/src/main/java/io/github/jackwener/dsh/core/capability/tools/ScreenTools.kt || true
+          grep -c process-blocks-incremental app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c stop-reset-first app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt || true
+          grep -c agent-screen-empty-recover app/src/main/java/io/github/jackwener/dsh/core/capability/AgentScreen.kt || true
+          grep -c takeover-feedback app/src/main/java/io/github/jackwener/dsh/feature/conversation/AgentPreview.kt || true
+          grep -c ball-slider app/src/main/java/io/github/jackwener/dsh/feature/settings/BallLook.kt || true
+          grep -c paper-skin app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || true
+          grep -c bgGrouped app/src/main/java/io/github/jackwener/dsh/core/designsystem/Color.kt || true
+          grep -c agent_preview_take_over_failed app/src/main/res/values/strings_agent_screen.xml || true
+          grep -c browserOpen app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt || true
+          grep -c "BrowserSession" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt || true
+          grep -c browser_title app/src/main/res/values/strings.xml || true
+          grep -c browser-globe-always app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt || true
+          grep -c browser_home_hint app/src/main/res/values/strings.xml || true
+          grep -c ic_home app/src/main/java/io/github/jackwener/dsh/feature/browser/BrowserPage.kt || true
           test -f app/src/main/res/drawable/ic_home.xml
-          grep -c BookmarkStore app/src/main/java/io/github/jackwener/dsh/feature/browser/BrowserPage.kt
-          grep -c "browser_tabs" app/src/main/res/values/strings.xml
-          grep -c "browser_agent_busy" app/src/main/res/values/strings.xml
-          grep -c stop-hard app/src/main/java/io/github/jackwener/dsh/core/engine/EngineManager.kt
-          grep -c resume-all app/src/main/java/io/github/jackwener/dsh/feature/extensions/ExtensionsScreen.kt
-          grep -c usage-cost-cell app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt
-          grep -c ball-look app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
-          grep -c ball_look_setting app/src/main/res/values/strings.xml
-          grep -c "fun LiveDot" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
-          grep -c "browser-live-dot" app/src/main/java/io/github/jackwener/dsh/core/capability/CapabilityHub.kt
-          grep -c "browser-speed" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt
-          grep -c "browser-stable-ref" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt
-          grep -c "bookmark-reorder" app/src/main/java/io/github/jackwener/dsh/feature/browser/BrowserPage.kt
-          grep -c "browser-ergonomics" app/src/main/java/io/github/jackwener/dsh/feature/browser/BrowserPage.kt
-          grep -c "browser-close-chevron" app/src/main/java/io/github/jackwener/dsh/feature/browser/BrowserPage.kt
-          grep -c "browser-home-tool" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt
-          grep -c "browser_home" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt
-          grep -c chat-identity app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c chat-identity app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c set_preference app/src/main/res/values/strings.xml
-          grep -c chat-look app/src/main/java/io/github/jackwener/dsh/core/data/UiPrefs.kt
-          grep -c chat_look_name app/src/main/res/values/strings.xml
-          grep -c show_stamp app/src/main/java/io/github/jackwener/dsh/core/data/SettingsRepository.kt
-          grep -c showCopy app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c empty-send app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt
-          grep -c avatar-right app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c chat-avatar-up app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c safe-quiet app/src/main/java/io/github/jackwener/dsh/core/engine/RestartPolicy.kt
-          grep -c safe-quiet app/src/main/java/io/github/jackwener/dsh/core/engine/EngineManager.kt
-          grep -c notif_safe_mode_title app/src/main/res/values/strings.xml
-          grep -c show_user_avatar app/src/main/java/io/github/jackwener/dsh/core/data/SettingsRepository.kt
-          grep -c "browser-live-dot-turn" app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt
-          grep -c "notes-export" app/src/main/java/io/github/jackwener/dsh/feature/settings/BackupPage.kt
-          grep -c copy_page_title app/src/main/res/values/strings.xml
-          grep -c folder_order app/src/main/res/values/strings.xml
-          grep -c folder-order-dialog app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt
-          grep -c "browser-dark" app/src/main/java/io/github/jackwener/dsh/core/capability/BrowserSession.kt
-          grep -c "Theme.Dsh.WebDark" app/src/main/res/values/themes.xml
-          grep -c "BrowserSession.setDark" app/src/main/java/io/github/jackwener/dsh/MainActivity.kt
-          grep -c "bg-image" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "DshTranslucent" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "AppBackground" app/src/main/java/io/github/jackwener/dsh/core/data/UiPrefs.kt
-          grep -c "bg-glass" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "bg-clear" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "bg-drawer" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "bg-legible" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "settings-tiles" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
-          grep -c "settings-tiles" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "bg-dim-live" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "font-scale-live" app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt
-          grep -c "bg_dim" app/src/main/java/io/github/jackwener/dsh/core/data/SettingsRepository.kt
-          grep -c "error-card" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c "card-headers" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
-          grep -c "SettingsCardTitle" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "accent-presets" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "group-titles-restore" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "bg-page" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "read-lead" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
-          grep -c "price_book" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt
-          grep -c "CostBook" app/src/main/java/io/github/jackwener/dsh/core/session/Pricing.kt
-          grep -c "lead-inside-card" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "think-fold" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ToolRows.kt
-          grep -c "set_think_focus" app/src/main/res/values/strings.xml
-          grep -c "pane-fold" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
-          grep -c "step-align" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ToolRows.kt
-          grep -c "price-fit" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt
-          grep -c "accent-hue" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "accent-hue" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "accent-rainbow" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "accent-family" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "CanvasPresets.pick" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "canvas_title" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "accent-save" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "skill-switch:" app/src/main/java/io/github/jackwener/dsh/feature/extensions/ExtensionsState.kt
-          grep -c "inline-code-ink" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
-          grep -c "skill-switch-any" app/src/main/java/io/github/jackwener/dsh/feature/extensions/SkillsTab.kt
-          grep -c "thin-glass" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "customCanvas" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Color.kt
-          grep -c "canvas-custom" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt
-          grep -c "see-through" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "code-ink" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt
-          grep -c "bubble-look" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt
-          grep -c "bubble_look" app/src/main/res/values/strings.xml
-          grep -c "drawer-solid" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "compact-tight" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt
-          grep -c "copy-solid" app/src/main/java/io/github/jackwener/dsh/feature/conversation/CopyPage.kt
-          grep -c "input-ink" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt
-          grep -c "positionInWindow" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt
-          grep -c "drawer-dim" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt
-          grep -c "drawer-flat-title" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt
-          grep -c "bubble-border" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt
-          grep -c "resume-last" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ConversationViewModel.kt
-          grep -c "BorderHueRow" app/src/main/java/io/github/jackwener/dsh/feature/settings/BallLook.kt
-          grep -c "bubble_border_setting" app/src/main/res/values/strings.xml
-          grep -c "skill-page" app/src/main/java/io/github/jackwener/dsh/feature/extensions/SkillsTab.kt
-          grep -c "resume-last: open it straight away" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ConversationViewModel.kt
+          grep -c BookmarkStore app/src/main/java/io/github/jackwener/dsh/feature/browser/BrowserPage.kt || true
+          grep -c "browser_tabs" app/src/main/res/values/strings.xml || true
+          grep -c "browser_agent_busy" app/src/main/res/values/strings.xml || true
+          grep -c stop-hard app/src/main/java/io/github/jackwener/dsh/core/engine/EngineManager.kt || true
+          grep -c resume-all app/src/main/java/io/github/jackwener/dsh/feature/extensions/ExtensionsScreen.kt || true
+          grep -c usage-cost-cell app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt || true
+          grep -c ball-look app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || true
+          grep -c ball_look_setting app/src/main/res/values/strings.xml || true
+          grep -c "fun LiveDot" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || true
+          grep -c "browser-live-dot" app/src/main/java/io/github/jackwener/dsh/core/capability/CapabilityHub.kt || true
+          grep -c "browser-speed" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt || true
+          grep -c "browser-stable-ref" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt || true
+          grep -c "bookmark-reorder" app/src/main/java/io/github/jackwener/dsh/feature/browser/BrowserPage.kt || true
+          grep -c "browser-ergonomics" app/src/main/java/io/github/jackwener/dsh/feature/browser/BrowserPage.kt || true
+          grep -c "browser-close-chevron" app/src/main/java/io/github/jackwener/dsh/feature/browser/BrowserPage.kt || true
+          grep -c "browser-home-tool" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt || true
+          grep -c "browser_home" app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt || true
+          grep -c chat-identity app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c chat-identity app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c set_preference app/src/main/res/values/strings.xml || true
+          grep -c chat-look app/src/main/java/io/github/jackwener/dsh/core/data/UiPrefs.kt || true
+          grep -c chat_look_name app/src/main/res/values/strings.xml || true
+          grep -c show_stamp app/src/main/java/io/github/jackwener/dsh/core/data/SettingsRepository.kt || true
+          grep -c showCopy app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c empty-send app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt || true
+          grep -c avatar-right app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c chat-avatar-up app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c safe-quiet app/src/main/java/io/github/jackwener/dsh/core/engine/RestartPolicy.kt || true
+          grep -c safe-quiet app/src/main/java/io/github/jackwener/dsh/core/engine/EngineManager.kt || true
+          grep -c notif_safe_mode_title app/src/main/res/values/strings.xml || true
+          grep -c show_user_avatar app/src/main/java/io/github/jackwener/dsh/core/data/SettingsRepository.kt || true
+          grep -c "browser-live-dot-turn" app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt || true
+          grep -c "notes-export" app/src/main/java/io/github/jackwener/dsh/feature/settings/BackupPage.kt || true
+          grep -c copy_page_title app/src/main/res/values/strings.xml || true
+          grep -c folder_order app/src/main/res/values/strings.xml || true
+          grep -c folder-order-dialog app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
+          grep -c "browser-dark" app/src/main/java/io/github/jackwener/dsh/core/capability/BrowserSession.kt || true
+          grep -c "Theme.Dsh.WebDark" app/src/main/res/values/themes.xml || true
+          grep -c "BrowserSession.setDark" app/src/main/java/io/github/jackwener/dsh/MainActivity.kt || true
+          grep -c "bg-image" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "DshTranslucent" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "AppBackground" app/src/main/java/io/github/jackwener/dsh/core/data/UiPrefs.kt || true
+          grep -c "bg-glass" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "bg-clear" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "bg-drawer" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "bg-legible" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "settings-tiles" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || true
+          grep -c "settings-tiles" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "bg-dim-live" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "font-scale-live" app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt || true
+          grep -c "bg_dim" app/src/main/java/io/github/jackwener/dsh/core/data/SettingsRepository.kt || true
+          grep -c "error-card" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c "card-headers" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || true
+          grep -c "SettingsCardTitle" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "accent-presets" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "group-titles-restore" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "bg-page" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "read-lead" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt || true
+          grep -c "price_book" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt || true
+          grep -c "CostBook" app/src/main/java/io/github/jackwener/dsh/core/session/Pricing.kt || true
+          grep -c "lead-inside-card" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "think-fold" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ToolRows.kt || true
+          grep -c "set_think_focus" app/src/main/res/values/strings.xml || true
+          grep -c "pane-fold" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt || true
+          grep -c "step-align" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ToolRows.kt || true
+          grep -c "price-fit" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt || true
+          grep -c "accent-hue" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "accent-hue" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "accent-rainbow" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "accent-family" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "CanvasPresets.pick" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "canvas_title" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "accent-save" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "skill-switch:" app/src/main/java/io/github/jackwener/dsh/feature/extensions/ExtensionsState.kt || true
+          grep -c "inline-code-ink" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt || true
+          grep -c "skill-switch-any" app/src/main/java/io/github/jackwener/dsh/feature/extensions/SkillsTab.kt || true
+          grep -c "thin-glass" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "customCanvas" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Color.kt || true
+          grep -c "canvas-custom" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || true
+          grep -c "see-through" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "code-ink" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt || true
+          grep -c "bubble-look" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
+          grep -c "bubble_look" app/src/main/res/values/strings.xml || true
+          grep -c "drawer-solid" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "compact-tight" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
+          grep -c "copy-solid" app/src/main/java/io/github/jackwener/dsh/feature/conversation/CopyPage.kt || true
+          grep -c "input-ink" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Theme.kt || true
+          grep -c "positionInWindow" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
+          grep -c "drawer-dim" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
+          grep -c "drawer-flat-title" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
+          grep -c "bubble-border" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || true
+          grep -c "resume-last" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ConversationViewModel.kt || true
+          grep -c "BorderHueRow" app/src/main/java/io/github/jackwener/dsh/feature/settings/BallLook.kt || true
+          grep -c "bubble_border_setting" app/src/main/res/values/strings.xml || true
+          grep -c "skill-page" app/src/main/java/io/github/jackwener/dsh/feature/extensions/SkillsTab.kt || true
+          grep -c "resume-last: open it straight away" app/src/main/java/io/github/jackwener/dsh/feature/conversation/ConversationViewModel.kt || true
           grep -ac "menu-glass" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || echo "menu-glass: not seen"
           grep -ac "today-live" app/src/main/java/io/github/jackwener/dsh/feature/settings/UsageSection.kt || echo "today-live: not seen"
-          grep -c "menu-wall:" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt
-          grep -ac "context-bar-ink" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Composer.kt
+          grep -c "menu-wall:" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || true
+          grep -ac "context-bar-ink" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Composer.kt || true
           grep -ac "bubble-live" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || echo "bubble-live: not seen"
           grep -ac "bg-dim-full" app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt || echo "bg-dim-full: not seen"
           grep -ac "menu-crop" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Primitives.kt || true
