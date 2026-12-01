@@ -47,12 +47,12 @@ edit(B + 'core/data/SettingsRepository.kt', 'val bubbleHue: Int', (s) => {
   const m = '            UiPrefs.leadScale = when (it.lead) { 0 -> 1.3f; 2 -> 1.75f; else -> 1.5f }\n';
   const st = '    suspend fun setLead(v: Int) = context.store.edit { it[K.lead] = v }\n';
   if (!need(s, a, 'field') || !need(s, k, 'key') || !need(s, t, 'toSettings') || !need(s, m, 'mirror') || !need(s, st, 'setter')) return null;
-  let out = s.replace(a, a + '    val bubbleHue: Int = -1,\n    val bubbleAlpha: Int = 100,\n');
-  out = out.replace(k, k + '        val bubbleHue = intPreferencesKey("bubble_hue")\n        val bubbleAlpha = intPreferencesKey("bubble_alpha")\n');
-  out = out.replace(t, t + '        bubbleHue = this[K.bubbleHue] ?: -1,\n        bubbleAlpha = this[K.bubbleAlpha] ?: 100,\n');
-  out = out.replace(m, m + '            UiPrefs.bubbleHue = it.bubbleHue\n            UiPrefs.bubbleAlpha = it.bubbleAlpha\n');
-  out = out.replace(st, st + '    suspend fun setBubbleHue(v: Int) = context.store.edit { it[K.bubbleHue] = v }\n' +
-    '    suspend fun setBubbleAlpha(v: Int) = context.store.edit { it[K.bubbleAlpha] = v.coerceIn(0, 100) }\n');
+  let out = s.replace(a, a + '    val chatBubbleHue: Int = -1,\n    val chatBubbleAlpha: Int = 100,\n');
+  out = out.replace(k, k + '        val chatBubbleHue = intPreferencesKey("chat_bubble_hue")\n        val chatBubbleAlpha = intPreferencesKey("chat_bubble_alpha")\n');
+  out = out.replace(t, t + '        chatBubbleHue = this[K.chatBubbleHue] ?: -1,\n        chatBubbleAlpha = this[K.chatBubbleAlpha] ?: 100,\n');
+  out = out.replace(m, m + '            UiPrefs.bubbleHue = it.chatBubbleHue\n            UiPrefs.bubbleAlpha = it.chatBubbleAlpha\n');
+  out = out.replace(st, st + '    suspend fun setBubbleHue(v: Int) = context.store.edit { it[K.chatBubbleHue] = v }\n' +
+    '    suspend fun setBubbleAlpha(v: Int) = context.store.edit { it[K.chatBubbleAlpha] = v.coerceIn(0, 100) }\n');
   return out;
 });
 
@@ -78,12 +78,12 @@ edit(B + 'feature/settings/SettingsScreen.kt', 'bubble-look: the outgoing bubble
     '        var bubblePage by remember { mutableStateOf(false) }\n' +
     '        SettingsRow(\n' +
     '            stringResource(R.string.bubble_look),\n' +
-    '            if (s.bubbleHue < 0) stringResource(R.string.bubble_look_default) else stringResource(R.string.bubble_look_custom),\n' +
+    '            if (s.chatBubbleHue < 0) stringResource(R.string.bubble_look_default) else stringResource(R.string.bubble_look_custom),\n' +
     '            divider = true,\n' +
     '            onClick = { bubblePage = true },\n' +
     '            trailing = { DIcon(R.drawable.dsw_chevron_right_outline, size = 14.dp, tint = Dsh.colors.labelTertiary) },\n' +
     '        )\n' +
-    '        if (bubblePage) BubblePage(s.bubbleHue, s.bubbleAlpha, darkNow, { vm.setBubbleHue(it) }, { vm.setBubbleAlpha(it) }) { bubblePage = false }\n';
+    '        if (bubblePage) BubblePage(s.chatBubbleHue, s.chatBubbleAlpha, darkNow, { vm.setBubbleHue(it) }, { vm.setBubbleAlpha(it) }) { bubblePage = false }\n';
   let out = s.replace(row, row + add);
   const page = '@Composable\nprivate fun AccentPage(';
   if (!need(out, page, 'accent page')) return null;
