@@ -55,7 +55,7 @@ edit('settings fields', REPO, s => s.includes('bubbleBorderHue: Int'), s => {
   if (!s.includes(a)) return null;
   return s.replace(a, a +
     '    val bubbleBorderHue: Int = -1, // bubble-border: -1 follows the status colour.\n' +
-    '    val bubbleMaxWidth: Int = 240, // bubble-border: dp, the longest the capsule may get.\n');
+    '    val bubbleMaxWidth: Int = 160, // bubble-border: dp, the longest the capsule may get.\n');
 });
 
 edit('settings keys', REPO, s => s.includes('bubbleBorderHue = intPreferencesKey'), s => {
@@ -71,7 +71,7 @@ edit('settings read', REPO, s => s.includes('bubbleBorderHue = this[K.bubbleBord
   if (!s.includes(a)) return null;
   return s.replace(a, a +
     '        bubbleBorderHue = this[K.bubbleBorderHue] ?: -1,\n' +
-    '        bubbleMaxWidth = this[K.bubbleMaxWidth] ?: 240,\n');
+    '        bubbleMaxWidth = this[K.bubbleMaxWidth] ?: 160,\n');
 });
 
 edit('settings writer', REPO, s => s.includes('suspend fun setBubbleBorder'), s => {
@@ -135,9 +135,9 @@ edit('service border colour', SVC, s => s.includes('setStroke(dp(1), borderInk('
 });
 
 edit('service width cap', SVC, s => s.includes('s.bubbleMaxWidth'), s => {
-  const a = '        c.maxWidth = minOf(dp(240), w - ball.width - dp(32))\n';
-  if (!s.includes(a)) return null;
-  return s.replace(a, '        c.maxWidth = minOf(dp(settings.current().bubbleMaxWidth.coerceIn(120, 420)), w - ball.width - dp(32)) // bubble-border:\n');
+  const m = s.match(/        c\.maxWidth = minOf\(dp\(\d+\), w - ball\.width - dp\(\d+\)\)\n/);
+  if (!m) return null;
+  return s.replace(m[0], '        c.maxWidth = minOf(dp(settings.current().bubbleMaxWidth.coerceIn(120, 420)), w - ball.width - dp(32)) // bubble-border:\n');
 });
 
 edit('service ring ink', SVC, s => s.includes('border?.ink = accentInk()'), s => {
