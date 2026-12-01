@@ -5,8 +5,9 @@
  * 20×11 px, drawn at native resolution with nearest-neighbour filtering so the pixels stay
  * crisp at any density. Hand-drawn here, no assets from upstream.
  *
- * PetStage draws every enabled companion side by side along the top edge of the composer;
- * each one keeps its own x in the app's SharedPreferences. Drag to move, tap to make it hop.
+ * PetStage draws every enabled companion along the top edge of the composer, spread evenly at
+ * first and remembering where each one was dragged. Neighbours act as walls: a companion can
+ * be pushed up against the next one but never through it. Tap one to make it hop.
  */
 package io.github.jackwener.dsh.feature.conversation
 
@@ -60,48 +61,47 @@ private val PET_SHEETS = intArrayOf(
     R.drawable.pet_whale,
 )
 
-/** Where each companion stands, kept in the app's SharedPreferences. */
+/** Where each companion stands, kept in the app's SharedPreferences (-1 = never dragged). */
 object PetState {
     private const val FILE = "dsh-ui"
     private const val X = "pet_x_"
+    private val fr = floatArrayOf(-1f, -1f, -1f, -1f)
     private var loaded = false
 
     fun load(context: Context) {
         if (loaded) return
         loaded = true
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        for (i in PET_SHEETS.indices) {
-            val saved = p.getFloat(X + i, -1f)
-            if (saved >= 0f) xs[i] = saved
-        }
+        for (i in fr.indices) fr[i] = p.getFloat(X + i, -1f)
     }
 
-    private val xs = floatArrayOf(0.30f, 0.47f, 0.64f, 0.81f)
+    fun saved(i: Int): Float = fr[i.coerceIn(0, fr.size - 1)]
 
-    /** Default stand point of species [i], as a fraction of the row width, followed by edits. */
-    fun fraction(i: Int): Float = xs[i.coerceIn(0, PET_SHEETS.size - 1)]
-
-    fun save(context: Context, i: Int, fraction: Float) {
-        xs[i.coerceIn(0, PET_SHEETS.size - 1)] = fraction
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putFloat(X + i, fraction).apply()
+    fun save(context: Context, i: Int, f: Float) {
+        fr[i.coerceIn(0, fr.size - 1)] = f
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putFloat(X + i, f).apply()
     }
 }
 
 @Composable
 fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     if (!io.github.jackwener.dsh.core.data.UiPrefs.petsOn) return
+    PetState.load(LocalContext.current)
     val mask = io.github.jackwener.dsh.core.data.UiPrefs.petMask
     val shown = remember(mask) { PET_SHEETS.indices.filter { (mask shr it) and 1 == 1 } }
     if (shown.isEmpty()) return
+    val n = shown.size
+    // Even spacing per count; a drag overwrites only its own slot.
+    val spread = FloatArray(n) { k -> if (n == 1) 0.62f else 0.12f + k.toFloat() * (0.76f / (n - 1)) }
+    val places = FloatArray(n) { k -> val s = PetState.saved(shown[k]); if (s < 0f) spread[k] else s }
     Box(modifier.fillMaxWidth().height(PET_HEIGHT)) {
-        shown.forEach { i -> PetOne(i, working) }
+        shown.forEachIndexed { k, i -> PetOne(i, k, places, working) }
     }
 }
 
 @Composable
-private fun PetOne(index: Int, working: Boolean) {
+private fun PetOne(index: Int, slot: Int, places: FloatArray, working: Boolean) {
     val context = LocalContext.current
-    PetState.load(context)
     val density = LocalDensity.current
     val rowWidth = LocalConfiguration.current.screenWidthDp.dp
     val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
@@ -132,26 +132,34 @@ private fun PetOne(index: Int, working: Boolean) {
     val frame = (tick / 3) % PET_COLS
 
     val roomPx = with(density) { (rowWidth - petWidth - 8.dp).toPx() }.coerceAtLeast(1f)
-    var x by remember(index) { mutableFloatStateOf(PetState.fraction(index) * roomPx) }
-    LaunchedEffect(index) {
-        if (roomPx > 1f) x = x.coerceIn(0f, roomPx)
-    }
+    val mine = places[slot]
+    var x by remember(index) { mutableFloatStateOf(mine * roomPx) }
+    LaunchedEffect(index) { if (roomPx > 1f) x = (mine * roomPx).coerceIn(0f, roomPx) }
     val hopPx = with(density) { if (cheer > 0) 4.dp.toPx() else 0f }
+    val gapPx = with(density) { (petWidth + 1.dp).toPx() }
 
     Canvas(
         Modifier
             .offset { IntOffset(x.toInt(), -hopPx.toInt()) }
             .width(petWidth)
             .height(PET_HEIGHT)
-                        .pointerInput(index, roomPx) {
+            .pointerInput(index, roomPx) {
                 detectTapGestures(onTap = { cheer = 1 })
             }
-            .pointerInput(index, roomPx) {
+            .pointerInput(index, roomPx, places.toList()) {
                 detectDragGestures(
                     onDragEnd = { PetState.save(context, index, (x / roomPx).coerceIn(0f, 1f)) },
                     onDrag = { change, drag ->
                         change.consume()
-                        x = (x + drag.x).coerceIn(0f, roomPx)
+                        // neighbours are walls: no overlapping, no walking through each other
+                        var left = 0f
+                        var right = roomPx
+                        places.forEachIndexed { s, f ->
+                            if (s == slot) return@forEachIndexed
+                            if (f < mine) left = maxOf(left, f * roomPx + gapPx)
+                            else right = minOf(right, f * roomPx - gapPx)
+                        }
+                        x = (x + drag.x).coerceIn(left, maxOf(left, right).coerceAtMost(roomPx))
                     },
                 )
             },
@@ -159,14 +167,12 @@ private fun PetOne(index: Int, working: Boolean) {
         val sheetNow = sheet ?: return@Canvas
         val cellW = sheetNow.width / PET_COLS.toFloat()
         val cellH = sheetNow.height / PET_ROWS.toFloat()
-        val dstW = size.width.toInt().coerceAtLeast(1)
-        val dstH = size.height.toInt().coerceAtLeast(1)
         drawImage(
             image = sheetNow,
             srcOffset = IntOffset((frame * cellW).toInt(), (pose.coerceIn(0, PET_ROWS - 1) * cellH).toInt()),
             srcSize = IntSize(cellW.toInt(), cellH.toInt()),
             dstOffset = IntOffset.Zero,
-            dstSize = IntSize(dstW, dstH),
+            dstSize = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)),
             filterQuality = FilterQuality.None,
         )
     }
