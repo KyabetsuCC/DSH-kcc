@@ -151,6 +151,15 @@ private const val DO_LOOK = 102
 private const val DO_NAP = 103
 private const val DO_PROP = 104
 
+/** While a turn runs, each species kicks in with the chores its rig has: the crab boosts a chest
+ * and tidies, the cat checks the schedule and reads, the dragon grills, the whale surfs. */
+private val POSE_WORK = arrayOf(
+    intArrayOf(POSE_BOOST, POSE_COMPACT, POSE_TEAM, POSE_SURF),
+    intArrayOf(POSE_SCHEDULE, POSE_BOOK, POSE_BULB, POSE_TEAM),
+    intArrayOf(POSE_GRILL, POSE_TEAM, POSE_BOOST),
+    intArrayOf(POSE_SURF, POSE_BOOK, POSE_BULB),
+)
+
 /** Each species only does the poses its own body has: a whale does not groom fur. */
 private val POSE_MOODS = arrayOf(
     intArrayOf(
@@ -368,11 +377,16 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 shelf.left[i] = 2.4f + Random.nextFloat() * 2.2f
             }
             work && roll < 0.90f -> {
-                shelf.doing[i] = if (Random.nextFloat() < 0.5f) POSE_READ else POSE_PLAN
+                val chores = POSE_WORK[i]
+                shelf.doing[i] = when {
+                    Random.nextFloat() < 0.34f -> POSE_READ
+                    Random.nextFloat() < 0.34f -> POSE_PLAN
+                    else -> chores[Random.nextInt(chores.size)]
+                }
                 shelf.left[i] = 2.4f + Random.nextFloat() * 2f
             }
             !work && roll < 0.97f -> {
-                shelf.doing[i] = DO_NAP
+                shelf.doing[i] = if (Random.nextFloat() < 0.35f) POSE_FLAT else DO_NAP
                 shelf.left[i] = 12f + Random.nextFloat() * 10f
             }
             else -> {
@@ -557,6 +571,8 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             if (shelf.doing[stay] == DO_WAIT || shelf.doing[stay] == DO_LOOK) {
                                 shelf.doing[stay] = POSE_WOW
                                 shelf.left[stay] = 1.6f
+                                shelf.doing[mover] = POSE_GREET
+                                shelf.left[mover] = 1.4f
                                 pairCd[stay] = 16f
                                 pairCd[mover] = 16f
                             }
