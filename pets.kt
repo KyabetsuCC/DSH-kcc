@@ -97,6 +97,8 @@ private const val PROP_CELLS = 4
 /** pet_syms.png: one 20×24 cell per mark — the 20×11 sprite box plus 13 px of head above it. */
 private const val SYM_HEAD = 13f
 private const val SYM_CELLS = 10
+/** Per-species scale so the short ones do not look sunk next to the tall ones. */
+private val PET_FIT = floatArrayOf(1f, 1f, 1f, 1.18f)
 private const val EMOTE_BANG = 0
 private const val EMOTE_Q = 1
 private const val EMOTE_HEART = 2
@@ -265,7 +267,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 shelf.doing[i] = DO_STROLL
                 // Half the strolls head for a neighbour, so the companions actually meet.
                 val mate = shown.firstOrNull { it != i && shelf.x[it] > 0f }
-                shelf.goal[i] = if (mate != null && Random.nextFloat() < 0.5f) {
+                shelf.goal[i] = if (mate != null && Random.nextFloat() < 0.22f) {
                     val sign = if (shelf.x[mate] > roomPx / 2f) -1f else 1f
                     (shelf.x[mate] + sign * petWidthPx).coerceIn(0f, roomPx)
                 } else {
@@ -413,20 +415,23 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         val walkA = !shelf.goal[pa].isNaN()
                         val walkB = !shelf.goal[pb].isNaN()
                         if (walkA && walkB) {
-                            shelf.goal[pa] = Float.NaN
-                            shelf.goal[pb] = Float.NaN
+                            // Step back the way each came, then carry on somewhere else.
+                            shelf.goal[pa] = (shelf.x[pa] + if (shelf.x[pa] < shelf.x[pb]) -petWidthPx * 2.4f else petWidthPx * 2.4f)
+                                .coerceIn(0f, roomPx)
+                            shelf.goal[pb] = (shelf.x[pb] + if (shelf.x[pb] < shelf.x[pa]) -petWidthPx * 2.4f else petWidthPx * 2.4f)
+                                .coerceIn(0f, roomPx)
                             shelf.cheer[pa] = 1.1f
                             shelf.cheer[pb] = 1.1f
                             shelf.emote[pa] = EMOTE_BANG
                             shelf.emote[pb] = EMOTE_Q
                             shelf.emoteT[pa] = 1.2f
                             shelf.emoteT[pb] = 1.2f
-                            shelf.doing[pa] = DO_WAIT
-                            shelf.doing[pb] = DO_WAIT
-                            shelf.left[pa] = 1.4f
-                            shelf.left[pb] = 1.4f
-                            pairCd[pa] = 7f
-                            pairCd[pb] = 7f
+                            shelf.doing[pa] = DO_STROLL
+                            shelf.doing[pb] = DO_STROLL
+                            shelf.left[pa] = 2.6f
+                            shelf.left[pb] = 2.6f
+                            pairCd[pa] = 22f
+                            pairCd[pb] = 22f
                         } else if (walkA != walkB) {
                             val stay = if (walkA) pb else pa
                             val mover = if (walkA) pa else pb
@@ -435,8 +440,8 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                                 shelf.left[stay] = 1.6f
                                 shelf.emote[stay] = EMOTE_NOTE
                                 shelf.emoteT[stay] = 1.6f
-                                pairCd[stay] = 9f
-                                pairCd[mover] = 9f
+                                pairCd[stay] = 16f
+                                pairCd[mover] = 16f
                             }
                         }
                     }
@@ -641,11 +646,12 @@ private fun PetOne(index: Int, shelf: PetShelf) {
         val centerPivot = Offset(size.width / 2f, size.height / 2f)
         // Landing squash: the body dips and spreads for a moment.
         val sq = shelf.squash[index]
-        if (sq > 0f) {
-            scale(scaleX = 1f + 0.12f * sq, scaleY = 1f - 0.22f * sq, pivot = Offset(size.width / 2f, size.height)) {
-                petBody(sheetNow, src, srcSize, dst, dy, flipped, centerPivot, propSheet, shelf.prop[index])
-            }
-        } else {
+        val fit = PET_FIT[index]
+        scale(
+            scaleX = if (sq > 0f) 1f + 0.12f * sq else 1f,
+            scaleY = (if (sq > 0f) 1f - 0.22f * sq else 1f) * fit,
+            pivot = Offset(size.width / 2f, size.height),
+        ) {
             petBody(sheetNow, src, srcSize, dst, dy, flipped, centerPivot, propSheet, shelf.prop[index])
         }
     }
