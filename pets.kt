@@ -36,6 +36,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -436,7 +437,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                                 }
                             }
                             .width(petWidth)
-                            .height(markHeight),
+                            .requiredHeight(markHeight),
                     ) {
                         val cw = marks.width / SYM_CELLS.toFloat()
                         val col = shelf.emote[i].coerceIn(0, SYM_CELLS - 1)
