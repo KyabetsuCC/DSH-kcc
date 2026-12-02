@@ -69,7 +69,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val PET_COLS = 8
-private const val PET_ROWS = 14
+private const val PET_ROWS = 16
 private const val PET_CELL_W = 20f
 private const val PET_CELL_H = 11f
 /** Rows of head above the body in the sprite sheets, and the sheets' full cell height. */
@@ -90,6 +90,9 @@ private const val POSE_FLAME = 11
 private const val POSE_SPOUT = 12
 /** Only ever shown when another companion walks past. */
 private const val POSE_WOW = 13
+/** Each species has its own showpiece: a crab twirls, a cat sulks. */
+private const val POSE_SPIN = 14
+private const val POSE_SULK = 15
 private const val PROP_CELLS = 4
 /** pet_syms.png: one 20×24 cell per mark — the 20×11 sprite box plus 13 px of head above it. */
 private const val SYM_HEAD = 13f
@@ -115,10 +118,10 @@ private const val DO_PROP = 104
 
 /** Each species only does the poses its own body has: a whale does not groom fur. */
 private val POSE_MOODS = arrayOf(
-    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE),
+    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_SPIN, POSE_SULK),
     intArrayOf(POSE_TILT, POSE_GROOM, POSE_YAWN, POSE_STRETCH, POSE_ANGRY),
-    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_FLAME),
-    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_SPOUT),
+    intArrayOf(POSE_TILT, POSE_WAVE, POSE_FLAME, POSE_SPIN),
+    intArrayOf(POSE_TILT, POSE_YAWN, POSE_SPOUT, POSE_SULK),
 )
 
 /** The mark that comes with a pose, or -1 for none. */
@@ -128,6 +131,8 @@ private fun markFor(pose: Int): Int = when (pose) {
     POSE_GROOM, POSE_WAVE -> EMOTE_NOTE
     POSE_STRETCH, POSE_FLAME, POSE_SPOUT -> EMOTE_SPARK
     POSE_TILT -> EMOTE_Q
+    POSE_SPIN -> EMOTE_SPARK
+    POSE_SULK -> EMOTE_SWEAT
     else -> -1
 }
 
@@ -258,7 +263,14 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
             }
             roll < if (work) 0.62f else 0.82f -> {
                 shelf.doing[i] = DO_STROLL
-                shelf.goal[i] = (0.02f + Random.nextFloat() * 0.96f) * roomPx
+                // Half the strolls head for a neighbour, so the companions actually meet.
+                val mate = shown.firstOrNull { it != i && shelf.x[it] > 0f }
+                shelf.goal[i] = if (mate != null && Random.nextFloat() < 0.5f) {
+                    val sign = if (shelf.x[mate] > roomPx / 2f) -1f else 1f
+                    (shelf.x[mate] + sign * petWidthPx).coerceIn(0f, roomPx)
+                } else {
+                    (0.02f + Random.nextFloat() * 0.96f) * roomPx
+                }
                 shelf.left[i] = 12f
             }
             roll < if (work) 0.78f else 0.91f -> {
@@ -464,29 +476,20 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                     while (true) {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var grabbed = -1
-                        var bestAir = -1f
-                        // A stack shares one column: the y of the touch decides which body it lands on.
-                        val hitTop = -(shelf.air.maxOrNull() ?: 0f) - petHeightPx * 4f
+                        var bestDist = Float.MAX_VALUE
+                        val topAir = shelf.air.maxOrNull() ?: 0f
+                        // A stack tiles one column: the body nearest the finger is the one that moves.
                         shown.forEach { i ->
-                            val columnHit = down.position.x >= shelf.x[i] && down.position.x <= shelf.x[i] + petWidthPx
-                            if (!columnHit) return@forEach
+                            if (down.position.x < shelf.x[i] || down.position.x > shelf.x[i] + petWidthPx) return@forEach
                             val bodyTop = -(shelf.air[i] + petHeightPx)
-                            val bodyHit = down.position.y >= bodyTop - petHeightPx * 0.5f &&
-                                down.position.y <= bodyTop + petHeightPx * 1.5f
-                            if (bodyHit) {
-                                if (grabbed < 0 || shelf.air[i] < bestAir) {
-                                    bestAir = shelf.air[i]
-                                    grabbed = i
-                                }
-                            } else if (grabbed < 0) {
-                                // Only one companion in this column: the head counts as its own body.
-                                if (shelf.air[i] >= bestAir) {
-                                    bestAir = shelf.air[i]
-                                    grabbed = i
-                                }
+                            val centre = bodyTop + petHeightPx * 0.5f
+                            val reach = if (shelf.air[i] >= topAir - 0.5f) petHeightPx * 1.05f else petHeightPx * 0.62f
+                            val dist = abs(down.position.y - centre)
+                            if (dist <= reach && dist < bestDist) {
+                                bestDist = dist
+                                grabbed = i
                             }
                         }
-                        if (down.position.y < hitTop) grabbed = -1
                         // Empty space between companions: leave the gesture to the screen behind.
                         if (grabbed < 0) continue
                         down.consume()
