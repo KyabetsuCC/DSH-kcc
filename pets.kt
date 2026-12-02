@@ -69,12 +69,12 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val PET_COLS = 8
-private const val PET_ROWS = 7
+private const val PET_ROWS = 13
 private const val PET_CELL_W = 20f
 private const val PET_CELL_H = 11f
 /** Rows of head above the body in the sprite sheets, and the sheets' full cell height. */
-private const val PET_HEAD = 5f
-private const val PET_SHEET_H = 16f
+private const val PET_HEAD = 9f
+private const val PET_SHEET_H = 20f
 private const val POSE_IDLE = 0
 private const val POSE_WALK = 1
 private const val POSE_HAPPY = 2
@@ -82,6 +82,12 @@ private const val POSE_SLEEP = 3
 private const val POSE_PEEK = 4
 private const val POSE_TILT = 5
 private const val POSE_ANGRY = 6
+private const val POSE_GROOM = 7
+private const val POSE_YAWN = 8
+private const val POSE_STRETCH = 9
+private const val POSE_WAVE = 10
+private const val POSE_FLAME = 11
+private const val POSE_SPOUT = 12
 private const val PROP_CELLS = 4
 /** pet_syms.png: one 20×24 cell per mark — the 20×11 sprite box plus 13 px of head above it. */
 private const val SYM_HEAD = 13f
@@ -97,14 +103,31 @@ private const val EMOTE_Z2 = 8
 private val EMOTE_BY_SPECIES = intArrayOf(EMOTE_BANG, EMOTE_Q, EMOTE_SPARK, EMOTE_HEART)
 private val PET_HEIGHT = 26.dp
 
-/* What a companion is up to while nobody is holding it. */
-private const val DO_WAIT = 0
-private const val DO_STROLL = 1
-private const val DO_LOOK = 2
-private const val DO_NAP = 3
-private const val DO_PROP = 4
-private const val DO_TILT = 5
-private const val DO_ANGRY = 6
+/* What a companion is up to while nobody is holding it. Pose moods sit below DO_WAIT, so a
+ * companion's "doing" value is simply the sheet row it is showing. */
+private const val DO_WAIT = 100
+private const val DO_STROLL = 101
+private const val DO_LOOK = 102
+private const val DO_NAP = 103
+private const val DO_PROP = 104
+
+/** Each species only does the poses its own body has: a whale does not groom fur. */
+private val POSE_MOODS = arrayOf(
+    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_ANGRY),
+    intArrayOf(POSE_TILT, POSE_GROOM, POSE_YAWN, POSE_STRETCH, POSE_ANGRY),
+    intArrayOf(POSE_TILT, POSE_YAWN, POSE_STRETCH, POSE_WAVE, POSE_FLAME),
+    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_SPOUT),
+)
+
+/** The mark that comes with a pose, or -1 for none. */
+private fun markFor(pose: Int): Int = when (pose) {
+    POSE_ANGRY -> EMOTE_BANG
+    POSE_YAWN -> EMOTE_Z2
+    POSE_GROOM, POSE_WAVE -> EMOTE_NOTE
+    POSE_STRETCH, POSE_FLAME, POSE_SPOUT -> EMOTE_SPARK
+    POSE_TILT -> EMOTE_Q
+    else -> -1
+}
 
 /** The four species, in bit order: 0 clawd, 1 cat, 2 dragon, 3 whale. */
 private val PET_SHEETS = intArrayOf(
@@ -191,7 +214,8 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     // A mark's cell is drawn over the sprite's box plus the headroom above it.
     // The cell is 20 px wide and 24 px tall, so it scales with the sprite: 24/11 of a pet height.
     val markHeight = PET_HEIGHT * (24f / 11f)
-    val markShift = petHeightPx * (SYM_HEAD / 11f)
+    // Four pixels lower than the rig: over the head, not floating above it.
+    val markShift = petHeightPx * ((SYM_HEAD - 4f) / 11f)
     val gravity = with(density) { 2600.dp.toPx() }
     val walkPx = with(density) { 20.dp.toPx() }
     val shelf = remember(mask) { PetShelf() }
@@ -211,31 +235,32 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     }
 
     fun plan(i: Int, work: Boolean) {
-        // A nap is only worth taking when nothing is happening; otherwise stay alert.
+        // Companions idle most of the time; a pose is a small part of the day.
         val roll = Random.nextFloat()
         when {
-            roll < 0.56f -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 4.5f + Random.nextFloat() * 5f }
-            roll < 0.72f -> {
+            roll < 0.20f -> {
+                val list = POSE_MOODS[i]
+                val pose = list[Random.nextInt(list.size)]
+                shelf.doing[i] = pose
+                shelf.left[i] = 2.2f + Random.nextFloat() * 2.4f
+                // The mark belongs to the pose, it does not float up on its own.
+                shelf.emote[i] = markFor(pose)
+                shelf.emoteT[i] = shelf.left[i]
+            }
+            roll < 0.62f -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 5f + Random.nextFloat() * 6f }
+            roll < 0.80f -> {
                 shelf.doing[i] = DO_STROLL
                 shelf.goal[i] = (0.02f + Random.nextFloat() * 0.96f) * roomPx
-                shelf.left[i] = 9f
+                shelf.left[i] = 10f
             }
-            roll < 0.86f -> { shelf.doing[i] = DO_LOOK; shelf.left[i] = 2.2f + Random.nextFloat() * 2f }
-            roll < 0.93f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 10f + Random.nextFloat() * 9f }
-            roll < 0.942f -> {
-                shelf.doing[i] = DO_TILT
-                shelf.left[i] = 2.4f + Random.nextFloat() * 2f
-            }
-            roll < 0.975f && !work -> {
-                shelf.doing[i] = DO_ANGRY
-                shelf.left[i] = 1.8f + Random.nextFloat() * 1.4f
-            }
-            roll < 0.985f -> {
+            roll < 0.90f -> { shelf.doing[i] = DO_LOOK; shelf.left[i] = 2.4f + Random.nextFloat() * 2.2f }
+            roll < 0.97f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 12f + Random.nextFloat() * 10f }
+            roll < 0.99f -> {
                 shelf.doing[i] = DO_PROP
                 shelf.prop[i] = Random.nextInt(PROP_CELLS - 1)
-                shelf.left[i] = 1.6f + Random.nextFloat() * 1.2f
+                shelf.left[i] = 1.8f + Random.nextFloat() * 1.2f
             }
-            else -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 4f }
+            else -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 5f }
         }
         if (shelf.doing[i] != DO_STROLL) shelf.goal[i] = Float.NaN
     }
@@ -315,41 +340,36 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         shelf.pose[i] = POSE_WALK
                         shelf.frame[i] = ((shelf.phase[i] / 0.10f).toInt()) % PET_COLS
                         shelf.bob[i] = 0f
-                    } else when (shelf.doing[i]) {
-                        DO_NAP -> {
-                            shelf.pose[i] = POSE_SLEEP
-                            shelf.frame[i] = ((shelf.phase[i] / 0.30f).toInt()) % PET_COLS
-                            shelf.bob[i] = 0f
-                        }
-                        DO_TILT -> {
-                            shelf.pose[i] = POSE_TILT
-                            shelf.frame[i] = ((shelf.phase[i] / 0.24f).toInt()) % PET_COLS
-                            shelf.bob[i] = 0f
-                        }
-                        DO_ANGRY -> {
-                            shelf.pose[i] = POSE_ANGRY
-                            shelf.frame[i] = ((shelf.phase[i] / 0.14f).toInt()) % PET_COLS
-                            shelf.bob[i] = 0f
-                        }
-                        DO_LOOK, DO_PROP -> {
-                            shelf.pose[i] = POSE_PEEK
-                            shelf.frame[i] = ((shelf.phase[i] / 0.18f).toInt()) % PET_COLS
-                            shelf.bob[i] = 0f
-                        }
-                        else -> {
-                            shelf.pose[i] = if (busy) POSE_HAPPY else POSE_IDLE
-                            shelf.frame[i] = ((shelf.phase[i] / (if (busy) 0.13f else 0.20f)).toInt()) % PET_COLS
-                            // While the agent works, bob on the spot as if typing.
-                            shelf.bob[i] = if (busy) (sin(shelf.phase[i] * 5.5f).absoluteValue * 0.8f) * density.density else 0f
+                    } else {
+                        val doing = shelf.doing[i]
+                        when {
+                            doing == DO_NAP -> {
+                                shelf.pose[i] = POSE_SLEEP
+                                shelf.frame[i] = ((shelf.phase[i] / 0.30f).toInt()) % PET_COLS
+                                shelf.bob[i] = 0f
+                            }
+                            doing == DO_LOOK || doing == DO_PROP -> {
+                                shelf.pose[i] = POSE_PEEK
+                                shelf.frame[i] = ((shelf.phase[i] / 0.18f).toInt()) % PET_COLS
+                                shelf.bob[i] = 0f
+                            }
+                            doing < DO_WAIT -> {
+                                shelf.pose[i] = doing
+                                shelf.frame[i] = ((shelf.phase[i] / 0.20f).toInt()) % PET_COLS
+                                shelf.bob[i] = 0f
+                            }
+                            else -> {
+                                shelf.pose[i] = if (busy) POSE_HAPPY else POSE_IDLE
+                                shelf.frame[i] = ((shelf.phase[i] / (if (busy) 0.13f else 0.20f)).toInt()) % PET_COLS
+                                // While the agent works, bob on the spot as if typing.
+                                shelf.bob[i] = if (busy) (sin(shelf.phase[i] * 5.5f).absoluteValue * 0.8f) * density.density else 0f
+                            }
                         }
                     }
-                    // A mark pops up now and then; a nap gets a sleepy z.
+                    // Marks live exactly as long as the pose that carries them.
                     if (shelf.emoteT[i] > 0f) {
                         shelf.emoteT[i] = (shelf.emoteT[i] - dt).coerceAtLeast(0f)
                         if (shelf.emoteT[i] <= 0f) shelf.emote[i] = -1
-                    } else if (shelf.air[i] <= 0f && Random.nextFloat() < dt * 0.02f) {
-                        shelf.emote[i] = if (shelf.doing[i] == DO_NAP) EMOTE_Z2 else EMOTE_BY_SPECIES[i]
-                        shelf.emoteT[i] = 1.8f
                     }
                 }
                 shelf.rev++
@@ -388,8 +408,13 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                     while (true) {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var grabbed = -1
+                        var bestAir = -1f
                         shown.forEach { i ->
-                            if (down.position.x >= shelf.x[i] && down.position.x <= shelf.x[i] + petWidthPx) grabbed = i
+                            val inside = down.position.x >= shelf.x[i] && down.position.x <= shelf.x[i] + petWidthPx
+                            if (inside && shelf.air[i] >= bestAir) {
+                                bestAir = shelf.air[i]
+                                grabbed = i
+                            }
                         }
                         // Empty space between companions: leave the gesture to the screen behind.
                         if (grabbed < 0) continue
