@@ -69,7 +69,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val PET_COLS = 8
-private const val PET_ROWS = 16
+private const val PET_ROWS = 20
 private const val PET_CELL_W = 20f
 private const val PET_CELL_H = 11f
 /** Rows of head above the body in the sprite sheets, and the sheets' full cell height. */
@@ -93,6 +93,11 @@ private const val POSE_WOW = 13
 /** Each species has its own showpiece: a crab twirls, a cat sulks. */
 private const val POSE_SPIN = 14
 private const val POSE_SULK = 15
+/** Rows 16-19: chores the companions picked up from the original rig. */
+private const val POSE_WRITE = 16
+private const val POSE_READ = 17
+private const val POSE_POLISH = 18
+private const val POSE_CARRY = 19
 private const val PROP_CELLS = 4
 /** pet_syms.png: one 20×24 cell per mark — the 20×11 sprite box plus 13 px of head above it. */
 private const val SYM_HEAD = 13f
@@ -120,10 +125,10 @@ private const val DO_PROP = 104
 
 /** Each species only does the poses its own body has: a whale does not groom fur. */
 private val POSE_MOODS = arrayOf(
-    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_SPIN, POSE_SULK),
-    intArrayOf(POSE_TILT, POSE_GROOM, POSE_YAWN, POSE_STRETCH, POSE_ANGRY),
-    intArrayOf(POSE_TILT, POSE_WAVE, POSE_FLAME, POSE_SPIN),
-    intArrayOf(POSE_TILT, POSE_YAWN, POSE_SPOUT, POSE_SULK),
+    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_SPIN, POSE_SULK, POSE_READ),
+    intArrayOf(POSE_TILT, POSE_GROOM, POSE_YAWN, POSE_STRETCH, POSE_ANGRY, POSE_POLISH),
+    intArrayOf(POSE_TILT, POSE_WAVE, POSE_FLAME, POSE_SPIN, POSE_CARRY),
+    intArrayOf(POSE_TILT, POSE_YAWN, POSE_SPOUT, POSE_SULK, POSE_READ),
 )
 
 /** The mark that comes with a pose, or -1 for none. */
@@ -135,6 +140,8 @@ private fun markFor(pose: Int): Int = when (pose) {
     POSE_TILT -> EMOTE_Q
     POSE_SPIN -> EMOTE_SPARK
     POSE_SULK -> EMOTE_SWEAT
+    POSE_READ -> EMOTE_NOTE
+    POSE_POLISH -> EMOTE_SPARK
     else -> -1
 }
 
@@ -390,7 +397,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                                 shelf.bob[i] = 0f
                             }
                             else -> {
-                                shelf.pose[i] = if (busy) POSE_HAPPY else POSE_IDLE
+                                shelf.pose[i] = if (busy) POSE_WRITE else POSE_IDLE
                                 shelf.frame[i] = ((shelf.phase[i] / (if (busy) 0.13f else 0.20f)).toInt()) % PET_COLS
                                 // While the agent works, bob on the spot as if typing.
                                 shelf.bob[i] = if (busy) (sin(shelf.phase[i] * 5.5f).absoluteValue * 0.8f) * density.density else 0f
