@@ -477,19 +477,19 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var grabbed = -1
                         var bestDist = Float.MAX_VALUE
-                        val topAir = shelf.air.maxOrNull() ?: 0f
-                        // A stack tiles one column: the body nearest the finger is the one that moves.
+                        // Each companion is lifted by its air, so its body sits between -air and -air + height
+                        // in the row: the finger takes whichever body is nearest to it vertically.
                         shown.forEach { i ->
                             if (down.position.x < shelf.x[i] || down.position.x > shelf.x[i] + petWidthPx) return@forEach
-                            val bodyTop = -(shelf.air[i] + petHeightPx)
-                            val centre = bodyTop + petHeightPx * 0.5f
-                            val reach = if (shelf.air[i] >= topAir - 0.5f) petHeightPx * 1.05f else petHeightPx * 0.62f
+                            val centre = -shelf.air[i] + petHeightPx * 0.5f
                             val dist = abs(down.position.y - centre)
-                            if (dist <= reach && dist < bestDist) {
+                            if (dist < bestDist) {
                                 bestDist = dist
                                 grabbed = i
                             }
                         }
+                        // Far away from every body, including the headroom above a stack: leave it to the drawer.
+                        if (bestDist > petHeightPx * 1.6f) grabbed = -1
                         // Empty space between companions: leave the gesture to the screen behind.
                         if (grabbed < 0) continue
                         down.consume()
