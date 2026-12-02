@@ -69,39 +69,63 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val PET_COLS = 8
-private const val PET_ROWS = 23
-private const val PET_CELL_W = 20f
-private const val PET_CELL_H = 11f
+private const val PET_ROWS = 48
+private const val PET_CELL_W = 21f
+private const val PET_CELL_H = 20f
 /** Rows of head above the body in the sprite sheets, and the sheets' full cell height. */
 private const val PET_HEAD = 9f
 private const val PET_SHEET_H = 20f
+// pose-48: the whole rig, in sheet order. Every row is one of the original's 48 moods, and a
+// mood brings its own prop and its own little mark (a quill while writing, a flame while firing),
+// so nothing has to be layered on afterwards.
 private const val POSE_IDLE = 0
 private const val POSE_WALK = 1
-private const val POSE_HAPPY = 2
-private const val POSE_SLEEP = 3
-private const val POSE_PEEK = 4
-private const val POSE_TILT = 5
-private const val POSE_ANGRY = 6
-private const val POSE_GROOM = 7
-private const val POSE_YAWN = 8
-private const val POSE_STRETCH = 9
-private const val POSE_WAVE = 10
-private const val POSE_FLAME = 11
-private const val POSE_SPOUT = 12
-/** Only ever shown when another companion walks past. */
+private const val POSE_SLEEP = 2
+private const val POSE_FLAT = 3
+private const val POSE_DANGLE = 4
+private const val POSE_WRITE = 5
+private const val POSE_HAPPY = 6
+private const val POSE_PET = 7
+private const val POSE_JIGGLE = 8
+private const val POSE_PEEK = 9
+private const val POSE_ANGRY = 10
+private const val POSE_GROOM = 11
+private const val POSE_TILT = 12
 private const val POSE_WOW = 13
-/** Each species has its own showpiece: a crab twirls, a cat sulks. */
-private const val POSE_SPIN = 14
-private const val POSE_SULK = 15
-/** Rows 16-19: chores the companions picked up from the original rig. */
-private const val POSE_WRITE = 16
-private const val POSE_READ = 17
-private const val POSE_POLISH = 18
-private const val POSE_CARRY = 19
-// petted on the head, prodded, and hanging from the finger
-private const val POSE_PET = 20
-private const val POSE_JIGGLE = 21
-private const val POSE_DANGLE = 22
+private const val POSE_SULK = 14
+private const val POSE_POLISH = 15
+private const val POSE_CHASE = 16
+private const val POSE_STRETCH = 17
+private const val POSE_SPIN = 18
+private const val POSE_STICKS = 19
+private const val POSE_GREET = 20
+private const val POSE_BALANCE = 21
+private const val POSE_WORRY = 22
+private const val POSE_SALUTE = 23
+private const val POSE_CARRY = 24
+private const val POSE_EAT = 25
+private const val POSE_FISH = 26
+private const val POSE_CAT_STRETCH = 27
+private const val POSE_FLAME = 28
+private const val POSE_SPOUT = 29
+private const val POSE_LETTER = 30
+private const val POSE_RICKROLL = 31
+private const val POSE_READ = 32
+private const val POSE_YAWN = 33
+private const val POSE_WAVE = 34
+private const val POSE_PLAN = 35
+private const val POSE_GOAL = 36
+private const val POSE_BOOST = 37
+private const val POSE_TEAM = 38
+private const val POSE_SURF = 39
+private const val POSE_COMPACT = 40
+private const val POSE_SCHEDULE = 41
+private const val POSE_GRILL = 42
+private const val POSE_BOOK = 43
+private const val POSE_BULB = 44
+private const val POSE_NIGHT = 45
+private const val POSE_COFFEE = 46
+private const val POSE_DONUT = 47
 private const val PROP_CELLS = 4
 /** pet_syms.png: one 20×24 cell per mark — the 20×11 sprite box plus 13 px of head above it. */
 private const val SYM_HEAD = 13f
@@ -129,10 +153,24 @@ private const val DO_PROP = 104
 
 /** Each species only does the poses its own body has: a whale does not groom fur. */
 private val POSE_MOODS = arrayOf(
-    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_SPIN, POSE_SULK, POSE_READ),
-    intArrayOf(POSE_TILT, POSE_GROOM, POSE_YAWN, POSE_STRETCH, POSE_ANGRY, POSE_POLISH),
-    intArrayOf(POSE_TILT, POSE_WAVE, POSE_FLAME, POSE_SPIN, POSE_CARRY),
-    intArrayOf(POSE_TILT, POSE_YAWN, POSE_SPOUT, POSE_SULK, POSE_READ),
+    intArrayOf(
+        POSE_WOW, POSE_SULK, POSE_SPIN, POSE_WAVE, POSE_STICKS, POSE_SALUTE, POSE_BALANCE,
+        POSE_HAPPY, POSE_POLISH, POSE_WRITE, POSE_READ, POSE_CARRY, POSE_CHASE, POSE_EAT,
+        POSE_LETTER, POSE_RICKROLL, POSE_DONUT, POSE_GOAL,
+    ),
+    intArrayOf(
+        POSE_GROOM, POSE_CAT_STRETCH, POSE_STRETCH, POSE_YAWN, POSE_ANGRY, POSE_TILT,
+        POSE_SULK, POSE_SPIN, POSE_EAT, POSE_FISH, POSE_NIGHT, POSE_DONUT, POSE_LETTER,
+        POSE_BALANCE, POSE_WAVE, POSE_STICKS,
+    ),
+    intArrayOf(
+        POSE_FLAME, POSE_SPIN, POSE_WAVE, POSE_SALUTE, POSE_WOW, POSE_BALANCE, POSE_CARRY,
+        POSE_COFFEE, POSE_TILT, POSE_GOAL, POSE_PLAN, POSE_STICKS, POSE_HAPPY,
+    ),
+    intArrayOf(
+        POSE_SPOUT, POSE_BALANCE, POSE_WAVE, POSE_WORRY, POSE_SULK, POSE_FISH, POSE_NIGHT,
+        POSE_STRETCH, POSE_TILT, POSE_EAT, POSE_DONUT, POSE_HAPPY, POSE_CAT_STRETCH,
+    ),
 )
 
 /** The mark that comes with a pose, or -1 for none. */
@@ -241,8 +279,6 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     val gravity = with(density) { 2600.dp.toPx() }
     val walkPx = with(density) { 20.dp.toPx() }
     val shelf = remember(mask) { PetShelf() }
-    // pet-dbg: how many rows exist decides whether a pet can be drawn twice.
-    LaunchedEffect(Unit) { android.util.Log.w("PETDBG", "stage mask=$mask shown=$shown n=$n") }
     // Per-companion cooldown so a meeting is an event, not a loop.
     val pairCd = remember(mask) { FloatArray(4) }
 
@@ -300,18 +336,14 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
         // the agent is busy, so a quiet screen stays quiet.
         val roll = Random.nextFloat()
         when {
-            roll < if (work) 0.16f else 0.09f -> {
+            roll < if (work) 0.14f else 0.20f -> {
                 val list = POSE_MOODS[i]
-                val pose = list[Random.nextInt(list.size)]
-                shelf.doing[i] = pose
-                shelf.left[i] = 2.2f + Random.nextFloat() * 2.4f
-                // The mark belongs to the pose, it does not float up on its own.
-                shelf.emote[i] = markFor(pose)
-                shelf.emoteT[i] = shelf.left[i]
+                shelf.doing[i] = list[Random.nextInt(list.size)]
+                shelf.left[i] = 2.4f + Random.nextFloat() * 2.6f
             }
             roll < if (work) 0.34f else 0.46f -> {
                 shelf.doing[i] = DO_WAIT
-                shelf.left[i] = 6f + Random.nextFloat() * 7f
+                shelf.left[i] = 5f + Random.nextFloat() * 6f
             }
             roll < if (work) 0.62f else 0.82f -> {
                 shelf.doing[i] = DO_STROLL
@@ -335,10 +367,9 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 shelf.doing[i] = DO_LOOK
                 shelf.left[i] = 2.4f + Random.nextFloat() * 2.2f
             }
-            work && roll < 0.88f -> {
-                shelf.doing[i] = DO_PROP
-                shelf.prop[i] = Random.nextInt(PROP_CELLS - 1)
-                shelf.left[i] = 1.8f + Random.nextFloat() * 1.2f
+            work && roll < 0.90f -> {
+                shelf.doing[i] = if (Random.nextFloat() < 0.5f) POSE_READ else POSE_PLAN
+                shelf.left[i] = 2.4f + Random.nextFloat() * 2f
             }
             !work && roll < 0.97f -> {
                 shelf.doing[i] = DO_NAP
@@ -514,10 +545,6 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                                 .coerceIn(0f, roomPx)
                             shelf.cheer[pa] = 1.1f
                             shelf.cheer[pb] = 1.1f
-                            shelf.emote[pa] = EMOTE_BANG
-                            shelf.emote[pb] = EMOTE_Q
-                            shelf.emoteT[pa] = 1.2f
-                            shelf.emoteT[pb] = 1.2f
                             shelf.doing[pa] = DO_STROLL
                             shelf.doing[pb] = DO_STROLL
                             shelf.left[pa] = 2.6f
@@ -530,28 +557,19 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             if (shelf.doing[stay] == DO_WAIT || shelf.doing[stay] == DO_LOOK) {
                                 shelf.doing[stay] = POSE_WOW
                                 shelf.left[stay] = 1.6f
-                                shelf.emote[stay] = EMOTE_NOTE
-                                shelf.emoteT[stay] = 1.6f
                                 pairCd[stay] = 16f
                                 pairCd[mover] = 16f
                             }
                         }
                     }
                 shelf.rev++
-                if (shelf.rev % 150 == 0) android.util.Log.w("PETDBG",
-                    "pos " + shown.joinToString { "#$it x=${shelf.x[it].toInt()}" } +
-                        " room=${roomPx.toInt()}")
             }
         }
     }
     // When a turn ends, the companions that were bobbing along all celebrate for a moment.
     var wasWorking by remember { mutableStateOf(working) }
     LaunchedEffect(working) {
-        if (wasWorking && !working) shown.forEach {
-            shelf.cheer[it] = 1.5f
-            shelf.emote[it] = if (it == 3) EMOTE_HEART else EMOTE_BY_SPECIES[it]
-            shelf.emoteT[it] = 1.8f
-        }
+        if (wasWorking && !working) shown.forEach { shelf.cheer[it] = 1.5f }
         wasWorking = working
     }
     // Who stands in front is reshuffled now and then, so overlaps are not always the same way.
@@ -735,7 +753,6 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
 @Composable
 private fun PetOne(modifier: Modifier = Modifier, index: Int, shelf: PetShelf) {
     // pet-dbg: one line per pet that actually composes.
-    LaunchedEffect(Unit) { android.util.Log.w("PETDBG", "one index=$index") }
     val context = LocalContext.current
     val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
     val sheet: ImageBitmap? = remember(index) {
