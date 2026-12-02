@@ -98,7 +98,7 @@ private const val PROP_CELLS = 4
 private const val SYM_HEAD = 13f
 private const val SYM_CELLS = 10
 /** Per-species scale so the short ones do not look sunk next to the tall ones. */
-private val PET_FIT = floatArrayOf(1f, 1f, 1f, 1.18f)
+private val PET_FIT = floatArrayOf(1f, 1f, 1f, 1f)
 private const val EMOTE_BANG = 0
 private const val EMOTE_Q = 1
 private const val EMOTE_HEART = 2
@@ -467,13 +467,25 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
             order = order.shuffled()
         }
     }
+    // A companion lifted out of the row is drawn above it, and a touch only reaches this row
+    // while it is inside the row's own bounds: so the row must be as tall as the pile on it.
+    val headPx = petHeightPx * (PET_HEAD / PET_CELL_H)
+    val pilePx = shown.maxOf { shelf.air[it] }.coerceAtLeast(0f)
+    val bandPx = petHeightPx + pilePx
+    val bandDp = with(density) { bandPx.toDp() }
+    // Live copy for the gesture handler: a pointerInput must not restart mid-drag, so the
+    // handler reads the band height from here instead of capturing it.
+    val band = remember(mask) { FloatArray(1) }
+    band[0] = bandPx
     val grip = PetGrip.species
     val drawOrder = order.filter { shown[it] != grip } + order.filter { shown[it] == grip }
 
     Box(
         modifier
             .fillMaxWidth()
-            .height(PET_HEIGHT)
+            .height(bandDp)
+            // Bottom-anchored: growing for a pile lifts the band's top edge, never the feet.
+            .offset { IntOffset(0, -(band[0] - petHeightPx).roundToInt()) }
             // The row owns the gesture: a stationary node keeps the finger's coordinates stable.
             .pointerInput(shown, roomPx, petWidthPx) {
                 val claim = 3.dp.toPx()
@@ -486,7 +498,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         // in the row: the finger takes whichever body is nearest to it vertically.
                         shown.forEach { i ->
                             if (down.position.x < shelf.x[i] || down.position.x > shelf.x[i] + petWidthPx) return@forEach
-                            val centre = -shelf.air[i] + petHeightPx * 0.5f
+                            val centre = band[0] - shelf.air[i] - (petHeightPx + headPx) * 0.5f
                             val dist = abs(down.position.y - centre)
                             if (dist < bestDist) {
                                 bestDist = dist
@@ -494,7 +506,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             }
                         }
                         // Far away from every body, including the headroom above a stack: leave it to the drawer.
-                        if (bestDist > petHeightPx * 1.6f) grabbed = -1
+                        if (bestDist > (petHeightPx + headPx) * 0.62f) grabbed = -1
                         // Empty space between companions: leave the gesture to the screen behind.
                         if (grabbed < 0) continue
                         down.consume()
@@ -540,7 +552,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
             if (shelf.x[i] >= 0f) {
                 // A stable key per species: reshuffling the draw order must not reset a pet's state.
                 androidx.compose.runtime.key(i) {
-                    PetOne(index = i, shelf = shelf)
+                    PetOne(Modifier.align(Alignment.BottomStart), i, shelf)
                 }
             }
         }
@@ -561,7 +573,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                                 shelf.rev.let {
                                     IntOffset(
                                         shelf.x[i].roundToInt(),
-                                        (shelf.air[i] + shelf.bob[i] + markShift).toInt() * -1,
+                                        (band[0] - petHeightPx).roundToInt() - (shelf.air[i] + shelf.bob[i] + markShift).toInt(),
                                     )
                                 }
                             }
@@ -589,7 +601,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
             }
             Canvas(
                 Modifier
-                    .align(Alignment.CenterEnd)
+                    .align(Alignment.BottomEnd)
                     .offset(x = -(petWidth * 0.55f))
                     .width(petWidth)
                     .height(PET_HEIGHT),
@@ -609,7 +621,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
 }
 
 @Composable
-private fun PetOne(index: Int, shelf: PetShelf) {
+private fun PetOne(modifier: Modifier = Modifier, index: Int, shelf: PetShelf) {
     val context = LocalContext.current
     val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
     val sheet: ImageBitmap? = remember(index) {
@@ -620,7 +632,7 @@ private fun PetOne(index: Int, shelf: PetShelf) {
     }
 
     Canvas(
-        Modifier
+        modifier
             .offset {
                 // Reading the frame counter here makes layout follow the shelf every frame.
                 shelf.rev.let {
