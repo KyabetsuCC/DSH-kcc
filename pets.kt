@@ -250,7 +250,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
         // the agent is busy, so a quiet screen stays quiet.
         val roll = Random.nextFloat()
         when {
-            work && roll < 0.16f -> {
+            roll < if (work) 0.16f else 0.09f -> {
                 val list = POSE_MOODS[i]
                 val pose = list[Random.nextInt(list.size)]
                 shelf.doing[i] = pose
