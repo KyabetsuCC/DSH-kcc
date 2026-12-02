@@ -267,7 +267,7 @@ private fun ModelsTab(all: List<UsageModelEntity>) {
                     Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.borderL2)) {
                         Box(
                             Modifier.fillMaxWidth(((m.input + m.output).toFloat() / peak).coerceIn(0.02f, 1f)).height(4.dp)
-                                .clip(RoundedCornerShape(2.dp)).background(c.kindMessages),
+                                .clip(RoundedCornerShape(2.dp)).background(c.brandPrimary),
                         )
                     }
                     if (open) {
@@ -347,7 +347,7 @@ private fun Bars(days: List<UsageEntity>) {
                         Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.borderL2)) {
                             Box(
                                 Modifier.fillMaxWidth(((v / max).toFloat()).coerceIn(0.02f, 1f)).height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp)).background(c.kindMessages),
+                                    .clip(RoundedCornerShape(2.dp)).background(c.brandPrimary),
                             )
                         }
                     }
@@ -421,7 +421,7 @@ private fun HeatMap(days: List<UsageEntity>) {
                                 val date = start.plusDays((w * 7 + d).toLong())
                                 val v = byDay[date.toString()] ?: 0L
                                 val t = (v.toFloat() / max).coerceIn(0f, 1f)
-                                val color = if (v <= 0L) c.borderL2 else lerp(c.borderL2, c.kindMessages, 0.3f + 0.7f * t)
+                                val color = if (v <= 0L) c.borderL2 else lerp(c.borderL2, c.brandPrimary, 0.3f + 0.7f * t)
                                 Box(Modifier.size(cell).clip(round).background(color))
                             }
                         }
@@ -438,7 +438,7 @@ private fun HeatMap(days: List<UsageEntity>) {
                 Text(stringResource(R.string.usage_less), style = DshType.xs13.copy(fontSize = 10.sp), color = c.labelTertiary)
                 Spacer(Modifier.width(6.dp))
                 listOf(0f, 0.25f, 0.5f, 0.75f, 1f).forEach { t ->
-                    Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(lerp(c.borderL2, c.kindMessages, t)))
+                    Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(lerp(c.borderL2, c.brandPrimary, t)))
                     Spacer(Modifier.width(2.dp))
                 }
                 Spacer(Modifier.width(4.dp))
@@ -541,7 +541,7 @@ private fun MonthBars(days: List<UsageEntity>, today: LocalDate) {
                 val h = if (v <= 0.0) 2.dp else ((56f * (v / peak).toFloat()).coerceAtLeast(3f)).dp
                 Box(
                     Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(1.5.dp))
-                        .background(if (v <= 0.0) c.borderL2 else if (on) c.kindMessages else c.business),
+                        .background(if (v <= 0.0) c.borderL2 else if (on) c.brandPrimary else c.brandPrimary.copy(alpha = 0.42f)),
                 )
             }
         }
