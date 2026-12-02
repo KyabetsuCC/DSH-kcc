@@ -321,9 +321,11 @@ jobs:
           node patch_fix149.js
           node patch_fix150.js
           node patch_fix151.js
+          node patch_fix152.js
           node patch_fix82.js
           node patch_fix62.js
           grep -c "border-states" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || true
+          grep -c "bubble-width" app/src/main/java/io/github/jackwener/dsh/feature/settings/BallLook.kt || true
           grep -n "val gap = dp" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || true
           grep -c "tableComponent" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt || true
           grep -c "drawer-wall" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
