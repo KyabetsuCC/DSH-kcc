@@ -299,9 +299,15 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 val mate = shown.firstOrNull { it != i && shelf.x[it] > 0f }
                 shelf.goal[i] = if (mate != null && Random.nextFloat() < 0.22f) {
                     val sign = if (shelf.x[mate] > roomPx / 2f) -1f else 1f
-                    (shelf.x[mate] + sign * petWidthPx).coerceIn(0f, roomPx)
+                    (shelf.x[mate] + sign * petWidthPx * 1.5f).coerceIn(0f, roomPx)
                 } else {
-                    (0.02f + Random.nextFloat() * 0.96f) * roomPx
+                    // Never aim at a spot that is already occupied: stopping there would overlap.
+                    var spot = (0.02f + Random.nextFloat() * 0.96f) * roomPx
+                    var guard = 0
+                    while (guard++ < 6 && shown.any { it != i && abs(shelf.x[it] - spot) < petWidthPx * 1.1f }) {
+                        spot = (0.02f + Random.nextFloat() * 0.96f) * roomPx
+                    }
+                    spot
                 }
                 shelf.left[i] = 12f
             }
@@ -383,6 +389,22 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         shelf.frame[i] = ((shelf.phase[i] / 0.24f).toInt()) % PET_COLS
                         shelf.bob[i] = 0f
                         return@forEach
+                    }
+                    // Two companions on the floor keep a body's width apart: overlap reads as one
+                    // pet torn in half.
+                    if (shelf.air[i] <= 0.5f) {
+                        shown.forEach { o ->
+                            if (o > i && shelf.air[o] <= 0.5f) {
+                                val d = shelf.x[o] - shelf.x[i]
+                                val minD = petWidthPx * 0.92f
+                                if (abs(d) < minD) {
+                                    val step = (minD - abs(d)).coerceAtMost(petWidthPx * 0.08f)
+                                    val dir = if (d >= 0f) 1f else -1f
+                                    shelf.x[i] = settleFor(shelf.x[i] - dir * step)
+                                    shelf.x[o] = settleFor(shelf.x[o] + dir * step)
+                                }
+                            }
+                        }
                     }
                     // Strolling towards a goal, one step per frame.
                     val g = shelf.goal[i]
