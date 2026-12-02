@@ -69,7 +69,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val PET_COLS = 8
-private const val PET_ROWS = 13
+private const val PET_ROWS = 14
 private const val PET_CELL_W = 20f
 private const val PET_CELL_H = 11f
 /** Rows of head above the body in the sprite sheets, and the sheets' full cell height. */
@@ -88,6 +88,8 @@ private const val POSE_STRETCH = 9
 private const val POSE_WAVE = 10
 private const val POSE_FLAME = 11
 private const val POSE_SPOUT = 12
+/** Only ever shown when another companion walks past. */
+private const val POSE_WOW = 13
 private const val PROP_CELLS = 4
 /** pet_syms.png: one 20×24 cell per mark — the 20×11 sprite box plus 13 px of head above it. */
 private const val SYM_HEAD = 13f
@@ -113,9 +115,9 @@ private const val DO_PROP = 104
 
 /** Each species only does the poses its own body has: a whale does not groom fur. */
 private val POSE_MOODS = arrayOf(
-    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_ANGRY),
+    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE),
     intArrayOf(POSE_TILT, POSE_GROOM, POSE_YAWN, POSE_STRETCH, POSE_ANGRY),
-    intArrayOf(POSE_TILT, POSE_YAWN, POSE_STRETCH, POSE_WAVE, POSE_FLAME),
+    intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_FLAME),
     intArrayOf(POSE_TILT, POSE_YAWN, POSE_WAVE, POSE_SPOUT),
 )
 
@@ -219,6 +221,8 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     val gravity = with(density) { 2600.dp.toPx() }
     val walkPx = with(density) { 20.dp.toPx() }
     val shelf = remember(mask) { PetShelf() }
+    // Per-companion cooldown so a meeting is an event, not a loop.
+    val pairCd = remember(mask) { FloatArray(4) }
 
     fun settleFor(v: Float): Float = v.coerceIn(0f, roomPx)
 
@@ -238,7 +242,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
         // Companions idle most of the time; a pose is a small part of the day.
         val roll = Random.nextFloat()
         when {
-            roll < 0.20f -> {
+            roll < 0.14f -> {
                 val list = POSE_MOODS[i]
                 val pose = list[Random.nextInt(list.size)]
                 shelf.doing[i] = pose
@@ -372,6 +376,45 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         if (shelf.emoteT[i] <= 0f) shelf.emote[i] = -1
                     }
                 }
+                    // Two companions meeting: a face-to-face bump, or a greeting when one walks by.
+                    shown.forEach { pairCd[it] = (pairCd[it] - dt).coerceAtLeast(0f) }
+                    for (ai in shown.indices) for (bi in ai + 1 until shown.size) {
+                        val pa = shown[ai]
+                        val pb = shown[bi]
+                        if (pairCd[pa] > 0f || pairCd[pb] > 0f) continue
+                        if (PetGrip.species == pa || PetGrip.species == pb) continue
+                        if (abs(shelf.x[pa] - shelf.x[pb]) > petWidthPx * 0.95f) continue
+                        if (abs(shelf.air[pa] - shelf.air[pb]) > 2f) continue
+                        val walkA = !shelf.goal[pa].isNaN()
+                        val walkB = !shelf.goal[pb].isNaN()
+                        if (walkA && walkB) {
+                            shelf.goal[pa] = Float.NaN
+                            shelf.goal[pb] = Float.NaN
+                            shelf.cheer[pa] = 1.1f
+                            shelf.cheer[pb] = 1.1f
+                            shelf.emote[pa] = EMOTE_BANG
+                            shelf.emote[pb] = EMOTE_Q
+                            shelf.emoteT[pa] = 1.2f
+                            shelf.emoteT[pb] = 1.2f
+                            shelf.doing[pa] = DO_WAIT
+                            shelf.doing[pb] = DO_WAIT
+                            shelf.left[pa] = 1.4f
+                            shelf.left[pb] = 1.4f
+                            pairCd[pa] = 7f
+                            pairCd[pb] = 7f
+                        } else if (walkA != walkB) {
+                            val stay = if (walkA) pb else pa
+                            val mover = if (walkA) pa else pb
+                            if (shelf.doing[stay] == DO_WAIT || shelf.doing[stay] == DO_LOOK) {
+                                shelf.doing[stay] = POSE_WOW
+                                shelf.left[stay] = 1.6f
+                                shelf.emote[stay] = EMOTE_NOTE
+                                shelf.emoteT[stay] = 1.6f
+                                pairCd[stay] = 9f
+                                pairCd[mover] = 9f
+                            }
+                        }
+                    }
                 shelf.rev++
             }
         }
@@ -409,13 +452,28 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var grabbed = -1
                         var bestAir = -1f
+                        // A stack shares one column: the y of the touch decides which body it lands on.
+                        val hitTop = -(shelf.air.maxOrNull() ?: 0f) - petHeightPx * 4f
                         shown.forEach { i ->
-                            val inside = down.position.x >= shelf.x[i] && down.position.x <= shelf.x[i] + petWidthPx
-                            if (inside && shelf.air[i] >= bestAir) {
-                                bestAir = shelf.air[i]
-                                grabbed = i
+                            val columnHit = down.position.x >= shelf.x[i] && down.position.x <= shelf.x[i] + petWidthPx
+                            if (!columnHit) return@forEach
+                            val bodyTop = -(shelf.air[i] + petHeightPx)
+                            val bodyHit = down.position.y >= bodyTop - petHeightPx * 0.5f &&
+                                down.position.y <= bodyTop + petHeightPx * 1.5f
+                            if (bodyHit) {
+                                if (grabbed < 0 || shelf.air[i] < bestAir) {
+                                    bestAir = shelf.air[i]
+                                    grabbed = i
+                                }
+                            } else if (grabbed < 0) {
+                                // Only one companion in this column: the head counts as its own body.
+                                if (shelf.air[i] >= bestAir) {
+                                    bestAir = shelf.air[i]
+                                    grabbed = i
+                                }
                             }
                         }
+                        if (down.position.y < hitTop) grabbed = -1
                         // Empty space between companions: leave the gesture to the screen behind.
                         if (grabbed < 0) continue
                         down.consume()
@@ -472,7 +530,10 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
         if (marks != null) {
             drawOrder.forEach { k ->
                 val i = shown[k]
-                if (shelf.emote[i] >= 0 && shelf.x[i] >= 0f) {
+                val buried = shown.any { o ->
+                    o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.5f && shelf.air[o] > shelf.air[i] + 0.5f
+                }
+                if (shelf.emote[i] >= 0 && shelf.x[i] >= 0f && !buried) {
                     Canvas(
                         Modifier
                             .offset {
@@ -608,5 +669,15 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawProp(
     if (pw <= 0f || ph <= 0f) return
     val psrc = IntOffset((propIdx * pw).toInt(), 0)
     val psize = IntSize(pw.toInt(), ph.toInt())
-    drawImage(propSheet, psrc, psize, IntOffset(0, dy), dst, filterQuality = FilterQuality.None)
+    // The prop row is 11 rows tall, the sprite cell taller: match the width scale, sit on the feet.
+    val k = dst.width / pw
+    val h = (ph * k).toInt().coerceAtLeast(1)
+    drawImage(
+        propSheet,
+        psrc,
+        psize,
+        IntOffset(0, dy + dst.height - h),
+        IntSize(dst.width, h),
+        filterQuality = FilterQuality.None,
+    )
 }
