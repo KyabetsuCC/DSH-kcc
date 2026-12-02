@@ -387,7 +387,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 shelf.left[i] = 2.4f + Random.nextFloat() * 2f
             }
             !work && roll < 0.97f -> {
-                shelf.doing[i] = if (Random.nextFloat() < 0.35f) POSE_FLAT else DO_NAP
+                shelf.doing[i] = DO_NAP
                 shelf.left[i] = 12f + Random.nextFloat() * 10f
             }
             else -> {
