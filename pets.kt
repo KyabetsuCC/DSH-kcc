@@ -77,7 +77,8 @@ private const val POSE_HAPPY = 2
 private const val POSE_SLEEP = 3
 private const val POSE_PEEK = 4
 private const val PROP_CELLS = 4
-/** Cells in pet_syms.png, in the order gen_syms.mjs writes them. */
+/** pet_syms.png: one 20×24 cell per mark — the 20×11 sprite box plus 13 px of head above it. */
+private const val SYM_HEAD = 13f
 private const val SYM_CELLS = 10
 private const val EMOTE_BANG = 0
 private const val EMOTE_Q = 1
@@ -178,32 +179,47 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     // One body's width of breathing room: how close two companions may stand.
     val gapPx = petWidthPx * 0.72f
     val liftPx = with(density) { 26.dp.toPx() }
-    val markLift = with(density) { 15.dp.toPx() }
+    val petHeightPx = with(density) { PET_HEIGHT.toPx() }
+    // A mark's cell is drawn over the sprite's box plus the headroom above it.
+    // The cell is 20 px wide and 24 px tall, so it scales with the sprite: 24/11 of a pet height.
+    val markHeight = PET_HEIGHT * (24f / 11f)
+    val markShift = petHeightPx * (SYM_HEAD / 11f)
     val gravity = with(density) { 2600.dp.toPx() }
     val walkPx = with(density) { 20.dp.toPx() }
     val shelf = remember(mask) { PetShelf() }
 
-    // Companions may stand on each other now; letting go simply drops where the finger left it.
     fun settleFor(v: Float): Float = v.coerceIn(0f, roomPx)
+
+    // What a companion can stand on: the composer, or the head of one standing right below it.
+    fun floorFor(i: Int, cur: Float): Float {
+        var f = 0f
+        shown.forEach { o ->
+            if (o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.52f) {
+                val top = shelf.air[o] + petHeightPx
+                if (top <= cur + petHeightPx * 0.55f && top > f) f = top
+            }
+        }
+        return f
+    }
 
     fun plan(i: Int, work: Boolean) {
         // A nap is only worth taking when nothing is happening; otherwise stay alert.
         val roll = Random.nextFloat()
         when {
-            roll < 0.44f -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 2.6f + Random.nextFloat() * 3.2f }
-            roll < 0.74f -> {
+            roll < 0.56f -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 4.5f + Random.nextFloat() * 5f }
+            roll < 0.72f -> {
                 shelf.doing[i] = DO_STROLL
                 shelf.goal[i] = (0.02f + Random.nextFloat() * 0.96f) * roomPx
-                shelf.left[i] = 7f
+                shelf.left[i] = 9f
             }
-            roll < 0.88f -> { shelf.doing[i] = DO_LOOK; shelf.left[i] = 1.6f + Random.nextFloat() * 1.4f }
-            roll < 0.97f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 7f + Random.nextFloat() * 6f }
-            roll < 0.99f -> {
+            roll < 0.86f -> { shelf.doing[i] = DO_LOOK; shelf.left[i] = 2.2f + Random.nextFloat() * 2f }
+            roll < 0.97f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 10f + Random.nextFloat() * 9f }
+            roll < 0.985f -> {
                 shelf.doing[i] = DO_PROP
                 shelf.prop[i] = Random.nextInt(PROP_CELLS - 1)
                 shelf.left[i] = 1.6f + Random.nextFloat() * 1.2f
             }
-            else -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 3f }
+            else -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 4f }
         }
         if (shelf.doing[i] != DO_STROLL) shelf.goal[i] = Float.NaN
     }
@@ -232,14 +248,20 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                     if (PetGrip.species == i) {
                         shelf.air[i] = liftPx
                         shelf.vy[i] = 0f
-                    } else if (shelf.air[i] > 0f || shelf.vy[i] != 0f) {
-                        shelf.vy[i] += gravity * dt
-                        shelf.air[i] -= shelf.vy[i] * dt
-                        if (shelf.air[i] <= 0f) {
-                            shelf.air[i] = 0f
-                            if (shelf.vy[i] > gravity * 0.10f) shelf.squash[i] = 1f
+                    } else {
+                        val floor = floorFor(i, shelf.air[i])
+                        if (shelf.air[i] > floor + 0.01f) {
+                            shelf.vy[i] += gravity * dt
+                            shelf.air[i] -= shelf.vy[i] * dt
+                            if (shelf.air[i] <= floor) {
+                                shelf.air[i] = floor
+                                if (shelf.vy[i] > gravity * 0.10f) shelf.squash[i] = 1f
+                                shelf.vy[i] = 0f
+                                shelf.x[i] = settleFor(shelf.x[i])
+                            }
+                        } else {
+                            shelf.air[i] = floor
                             shelf.vy[i] = 0f
-                            shelf.x[i] = settleFor(shelf.x[i])
                         }
                     }
                     if (PetGrip.species == i) {
@@ -299,7 +321,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                     if (shelf.emoteT[i] > 0f) {
                         shelf.emoteT[i] = (shelf.emoteT[i] - dt).coerceAtLeast(0f)
                         if (shelf.emoteT[i] <= 0f) shelf.emote[i] = -1
-                    } else if (shelf.air[i] <= 0f && Random.nextFloat() < dt * 0.05f) {
+                    } else if (shelf.air[i] <= 0f && Random.nextFloat() < dt * 0.02f) {
                         shelf.emote[i] = if (shelf.doing[i] == DO_NAP) EMOTE_Z2 else EMOTE_BY_SPECIES[i]
                         shelf.emoteT[i] = 1.8f
                     }
@@ -406,12 +428,12 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                                 shelf.rev.let {
                                     IntOffset(
                                         shelf.x[i].roundToInt(),
-                                        -(shelf.air[i] + shelf.bob[i] + markLift).roundToInt(),
+                                        (shelf.air[i] + shelf.bob[i] + markShift).toInt() * -1,
                                     )
                                 }
                             }
                             .width(petWidth)
-                            .height(PET_HEIGHT),
+                            .height(markHeight),
                     ) {
                         val cw = marks.width / SYM_CELLS.toFloat()
                         val col = shelf.emote[i].coerceIn(0, SYM_CELLS - 1)
