@@ -241,39 +241,18 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     val gravity = with(density) { 2600.dp.toPx() }
     val walkPx = with(density) { 20.dp.toPx() }
     val shelf = remember(mask) { PetShelf() }
+    // pet-dbg: how many rows exist decides whether a pet can be drawn twice.
+    LaunchedEffect(Unit) { android.util.Log.w("PETDBG", "stage mask=$mask shown=$shown n=$n") }
     // Per-companion cooldown so a meeting is an event, not a loop.
     val pairCd = remember(mask) { FloatArray(4) }
 
     fun settleFor(v: Float): Float = v.coerceIn(0f, roomPx)
 
     // What a companion can stand on: the composer, or the head of one standing right below it.
-    fun floorFor(i: Int, cur: Float): Float {
-        val o = shelf.stack[i]
-        return if (o >= 0 && o != i) shelf.air[o] + petHeightPx else 0f
-    }
+    fun floorFor(i: Int, cur: Float): Float = 0f
 
     // Dropping a companion onto another one's head is the only way a pile forms.
-    fun stackOf(i: Int) {
-        var best = -1
-        var bestTop = Float.MAX_VALUE
-        shown.forEach { o ->
-            if (o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.52f) {
-                val top = shelf.air[o] + petHeightPx
-                if (abs(shelf.air[i] - top) <= petHeightPx * 0.9f && top < bestTop) {
-                    bestTop = top
-                    best = o
-                }
-            }
-        }
-        if (best >= 0) {
-            shelf.stack[i] = best
-            shelf.x[i] = shelf.x[best]
-            shelf.air[i] = bestTop
-            shelf.vy[i] = 0f
-        } else {
-            shelf.stack[i] = -1
-        }
-    }
+    fun stackOf(i: Int) { shelf.stack[i] = -1 }
 
     fun plan(i: Int, work: Boolean) {
         // Steady state is standing about and the odd stroll. Poses are a treat, and only while
@@ -398,10 +377,12 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                                 val d = shelf.x[o] - shelf.x[i]
                                 val minD = petWidthPx * 0.92f
                                 if (abs(d) < minD) {
-                                    val step = (minD - abs(d)).coerceAtMost(petWidthPx * 0.08f)
                                     val dir = if (d >= 0f) 1f else -1f
-                                    shelf.x[i] = settleFor(shelf.x[i] - dir * step)
-                                    shelf.x[o] = settleFor(shelf.x[o] + dir * step)
+                                    val half = ((minD - abs(d)) * 0.5f).coerceAtMost(petWidthPx * 0.10f)
+                                    val lo = settleFor(shelf.x[i] - dir * half)
+                                    val moved = (shelf.x[i] - lo) * dir
+                                    shelf.x[i] = lo
+                                    shelf.x[o] = settleFor(shelf.x[o] + dir * (half * 2f - moved))
                                 }
                             }
                         }
@@ -514,6 +495,9 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         }
                     }
                 shelf.rev++
+                if (shelf.rev % 150 == 0) android.util.Log.w("PETDBG",
+                    "pos " + shown.joinToString { "#$it x=${shelf.x[it].toInt()}" } +
+                        " room=${roomPx.toInt()} band=${bandPx.toInt()}")
             }
         }
     }
@@ -612,7 +596,6 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         if (dragging) {
                             PetGrip.species = -1
                             shelf.x[who] = settleFor(shelf.x[who])
-                            stackOf(who)
                             PetState.save(context, who, (shelf.x[who] / roomPx).coerceIn(0f, 1f))
                         } else {
                             shelf.cheer[who] = 1.4f
@@ -627,7 +610,6 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                     if (PetGrip.species >= 0) {
                         val held = PetGrip.species
                         PetGrip.species = -1
-                        stackOf(held)
                     }
                 }
             },
@@ -707,6 +689,8 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
 
 @Composable
 private fun PetOne(modifier: Modifier = Modifier, index: Int, shelf: PetShelf) {
+    // pet-dbg: one line per pet that actually composes.
+    LaunchedEffect(Unit) { android.util.Log.w("PETDBG", "one index=$index") }
     val context = LocalContext.current
     val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
     val sheet: ImageBitmap? = remember(index) {
