@@ -141,7 +141,7 @@ private const val EMOTE_SWEAT = 6
 private const val EMOTE_Z2 = 8
 /** What each species pops above its head when it is pleased with itself. */
 private val EMOTE_BY_SPECIES = intArrayOf(EMOTE_BANG, EMOTE_Q, EMOTE_SPARK, EMOTE_HEART)
-private val PET_HEIGHT = 26.dp
+private val PET_HEIGHT = 44.dp
 
 /* What a companion is up to while nobody is holding it. Pose moods sit below DO_WAIT, so a
  * companion's "doing" value is simply the sheet row it is showing. */
@@ -582,7 +582,6 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     }
     // A companion lifted out of the row is drawn above it, and a touch only reaches this row
     // while it is inside the row's own bounds: so the row must be as tall as the pile on it.
-    val headPx = petHeightPx * (PET_HEAD / PET_CELL_H)
     // The companion under the finger is left out on purpose: while one is being lifted the dock
     // must not grow and shove the composer up under it.
     val pilePx = shown
@@ -616,7 +615,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         // in the row: the finger takes whichever body is nearest to it vertically.
                         shown.forEach { i ->
                             if (down.position.x < shelf.x[i] || down.position.x > shelf.x[i] + petWidthPx) return@forEach
-                            val centre = band[0] - shelf.air[i] - (petHeightPx + headPx) * 0.5f
+                            val centre = band[0] - shelf.air[i] - petHeightPx * 0.5f
                             val dist = abs(down.position.y - centre)
                             if (dist < bestDist) {
                                 bestDist = dist
@@ -624,7 +623,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             }
                         }
                         // Far away from every body, including the headroom above a stack: leave it to the drawer.
-                        if (bestDist > (petHeightPx + headPx) * 0.62f) grabbed = -1
+                        if (bestDist > petHeightPx * 0.62f) grabbed = -1
                         // Empty space between companions: leave the gesture to the screen behind.
                         if (grabbed < 0) continue
                         down.consume()
@@ -782,9 +781,10 @@ private fun PetOne(modifier: Modifier = Modifier, index: Int, shelf: PetShelf) {
         val src = IntOffset((col * cellW).toInt(), (row * cellH).toInt())
         val srcSize = IntSize(cellW.toInt(), cellH.toInt())
         // The cell is taller than the body: draw it upward so the feet stay on the same line.
-        val headPx = size.height * (PET_HEAD / PET_CELL_H)
-        val dst = IntSize(size.width.toInt().coerceAtLeast(1), (size.height + headPx).toInt().coerceAtLeast(1))
-        val dy = -headPx.roundToInt()
+        // The cell already carries the headroom above the body, so the box is drawn whole: the
+        // sprite keeps its own proportions and its feet stay on the box's bottom edge.
+        val dst = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
+        val dy = 0
         val flipped = shelf.facing[index] < 0 && shelf.pose[index] == POSE_WALK
         val centerPivot = Offset(size.width / 2f, size.height / 2f)
         // Landing squash: the body dips and spreads for a moment.
