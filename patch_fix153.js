@@ -86,6 +86,13 @@ patch('java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt',
   'homescreen.subagents state',
   'val subagents by vm.subagents.collectAsStateWithLifecycle()');
 
+// 7. SessionDrawer: the toggle's outline needs the foundation border modifier.
+patch('java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt',
+  'import androidx.compose.foundation.background',
+  'import androidx.compose.foundation.background\nimport androidx.compose.foundation.border',
+  'drawer.border import',
+  'import androidx.compose.foundation.border');
+
 // 7. SessionDrawer: the subagents parameter.
 patch('java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt',
   '    sessions: List<SessionEntity>,\n    status: Map<String, RowStatus>,\n    currentId: String,',
