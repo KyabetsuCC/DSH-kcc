@@ -69,7 +69,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val PET_COLS = 8
-private const val PET_ROWS = 20
+private const val PET_ROWS = 23
 private const val PET_CELL_W = 20f
 private const val PET_CELL_H = 11f
 /** Rows of head above the body in the sprite sheets, and the sheets' full cell height. */
@@ -98,6 +98,10 @@ private const val POSE_WRITE = 16
 private const val POSE_READ = 17
 private const val POSE_POLISH = 18
 private const val POSE_CARRY = 19
+// petted on the head, prodded, and hanging from the finger
+private const val POSE_PET = 20
+private const val POSE_JIGGLE = 21
+private const val POSE_DANGLE = 22
 private const val PROP_CELLS = 4
 /** pet_syms.png: one 20×24 cell per mark — the 20×11 sprite box plus 13 px of head above it. */
 private const val SYM_HEAD = 13f
@@ -193,6 +197,7 @@ private class PetShelf {
     val bob = FloatArray(4)
     val squash = FloatArray(4)
     val cheer = FloatArray(4)
+    val jiggle = FloatArray(4)
     val pose = IntArray(4) { POSE_IDLE }
     val frame = IntArray(4)
     val facing = IntArray(4) { 1 }
@@ -204,6 +209,7 @@ private class PetShelf {
     val left = FloatArray(4)
     val goal = FloatArray(4) { Float.NaN }
     val doing = IntArray(4)
+    val stack = IntArray(4) { -1 }
 }
 
 @Composable
@@ -235,22 +241,18 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     val gravity = with(density) { 2600.dp.toPx() }
     val walkPx = with(density) { 20.dp.toPx() }
     val shelf = remember(mask) { PetShelf() }
+    // pet-dbg: how many rows exist decides whether a pet can be drawn twice.
+    LaunchedEffect(Unit) { android.util.Log.w("PETDBG", "stage mask=$mask shown=$shown n=$n") }
     // Per-companion cooldown so a meeting is an event, not a loop.
     val pairCd = remember(mask) { FloatArray(4) }
 
     fun settleFor(v: Float): Float = v.coerceIn(0f, roomPx)
 
     // What a companion can stand on: the composer, or the head of one standing right below it.
-    fun floorFor(i: Int, cur: Float): Float {
-        var f = 0f
-        shown.forEach { o ->
-            if (o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.52f) {
-                val top = shelf.air[o] + petHeightPx
-                if (top <= cur + petHeightPx * 0.55f && top > f) f = top
-            }
-        }
-        return f
-    }
+    fun floorFor(i: Int, cur: Float): Float = 0f
+
+    // Dropping a companion onto another one's head is the only way a pile forms.
+    fun stackOf(i: Int) { shelf.stack[i] = -1 }
 
     fun plan(i: Int, work: Boolean) {
         // Steady state is standing about and the odd stroll. Poses are a treat, and only while
@@ -276,9 +278,15 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 val mate = shown.firstOrNull { it != i && shelf.x[it] > 0f }
                 shelf.goal[i] = if (mate != null && Random.nextFloat() < 0.22f) {
                     val sign = if (shelf.x[mate] > roomPx / 2f) -1f else 1f
-                    (shelf.x[mate] + sign * petWidthPx).coerceIn(0f, roomPx)
+                    (shelf.x[mate] + sign * petWidthPx * 1.5f).coerceIn(0f, roomPx)
                 } else {
-                    (0.02f + Random.nextFloat() * 0.96f) * roomPx
+                    // Never aim at a spot that is already occupied: stopping there would overlap.
+                    var spot = (0.02f + Random.nextFloat() * 0.96f) * roomPx
+                    var guard = 0
+                    while (guard++ < 6 && shown.any { it != i && abs(shelf.x[it] - spot) < petWidthPx * 1.1f }) {
+                        spot = (0.02f + Random.nextFloat() * 0.96f) * roomPx
+                    }
+                    spot
                 }
                 shelf.left[i] = 12f
             }
@@ -322,7 +330,19 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 shown.forEach { i ->
                     shelf.phase[i] += dt
                     if (shelf.cheer[i] > 0f) shelf.cheer[i] = (shelf.cheer[i] - dt).coerceAtLeast(0f)
+                    if (shelf.jiggle[i] > 0f) shelf.jiggle[i] = (shelf.jiggle[i] - dt).coerceAtLeast(0f)
                     if (shelf.squash[i] > 0f) shelf.squash[i] = (shelf.squash[i] - dt / 0.20f).coerceAtLeast(0f)
+                    // A passenger is glued to its carrier; if the carrier is grabbed it slides off.
+                    val carrier = shelf.stack[i]
+                    if (carrier >= 0) {
+                        if (carrier == i || PetGrip.species == carrier || PetGrip.species == i) {
+                            shelf.stack[i] = -1
+                        } else {
+                            shelf.x[i] = shelf.x[carrier]
+                            shelf.air[i] = shelf.air[carrier] + petHeightPx
+                            shelf.vy[i] = 0f
+                        }
+                    }
                     // Height: held up by the finger, otherwise falling under gravity.
                     if (PetGrip.species == i) {
                         shelf.air[i] = liftPx
@@ -344,10 +364,28 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         }
                     }
                     if (PetGrip.species == i) {
-                        shelf.pose[i] = POSE_PEEK
+                        shelf.pose[i] = POSE_DANGLE
                         shelf.frame[i] = ((shelf.phase[i] / 0.24f).toInt()) % PET_COLS
                         shelf.bob[i] = 0f
                         return@forEach
+                    }
+                    // Two companions on the floor keep a body's width apart: overlap reads as one
+                    // pet torn in half.
+                    if (shelf.air[i] <= 0.5f) {
+                        shown.forEach { o ->
+                            if (o > i && shelf.air[o] <= 0.5f) {
+                                val d = shelf.x[o] - shelf.x[i]
+                                val minD = petWidthPx * 0.92f
+                                if (abs(d) < minD) {
+                                    val dir = if (d >= 0f) 1f else -1f
+                                    val half = ((minD - abs(d)) * 0.5f).coerceAtMost(petWidthPx * 0.10f)
+                                    val lo = settleFor(shelf.x[i] - dir * half)
+                                    val moved = (shelf.x[i] - lo) * dir
+                                    shelf.x[i] = lo
+                                    shelf.x[o] = settleFor(shelf.x[o] + dir * (half * 2f - moved))
+                                }
+                            }
+                        }
                     }
                     // Strolling towards a goal, one step per frame.
                     val g = shelf.goal[i]
@@ -370,8 +408,12 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                     if (shelf.doing[i] == DO_WAIT && Random.nextFloat() < dt * 0.25f) shelf.doing[i] = DO_LOOK
                     // Which row of the sheet to draw, and how fast to cycle its frames.
                     val busy = working && shelf.cheer[i] <= 0f
-                    if (shelf.cheer[i] > 0f) {
-                        shelf.pose[i] = POSE_HAPPY
+                    if (shelf.jiggle[i] > 0f) {
+                        shelf.pose[i] = POSE_JIGGLE
+                        shelf.frame[i] = ((shelf.phase[i] / 0.10f).toInt()) % PET_COLS
+                        shelf.bob[i] = 0f
+                    } else if (shelf.cheer[i] > 0f) {
+                        shelf.pose[i] = POSE_PET
                         shelf.frame[i] = ((shelf.phase[i] / 0.12f).toInt()) % PET_COLS
                         shelf.bob[i] = if (shelf.air[i] > 0f) 0f else (sin(shelf.phase[i] * 12f).absoluteValue * 1.4f) * density.density
                     } else if (!shelf.goal[i].isNaN()) {
@@ -453,6 +495,9 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         }
                     }
                 shelf.rev++
+                if (shelf.rev % 150 == 0) android.util.Log.w("PETDBG",
+                    "pos " + shown.joinToString { "#$it x=${shelf.x[it].toInt()}" } +
+                        " room=${roomPx.toInt()} band=${bandPx.toInt()}")
             }
         }
     }
@@ -500,6 +545,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
             // The row owns the gesture: a stationary node keeps the finger's coordinates stable.
             .pointerInput(shown, roomPx, petWidthPx) {
                 val claim = 3.dp.toPx()
+                try {
                 awaitPointerEventScope {
                     while (true) {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -531,6 +577,9 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             if (!dragging && (change.position.x - down.position.x).absoluteValue > claim) {
                                 dragging = true
                                 PetGrip.species = who
+                                shelf.stack[who] = -1
+                                shown.forEach { o -> if (shelf.stack[o] == who) shelf.stack[o] = -1 }
+                                shelf.jiggle[who] = 0.30f
                                 shelf.vy[who] = 0f
                                 shelf.goal[who] = Float.NaN
                             }
@@ -554,6 +603,13 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             shelf.emote[who] = EMOTE_BY_SPECIES[who]
                             shelf.emoteT[who] = 1.4f
                         }
+                    }
+                }
+                } finally {
+                    // Whatever happened, a lift must end: a stuck grip would leave one pet in the air.
+                    if (PetGrip.species >= 0) {
+                        val held = PetGrip.species
+                        PetGrip.species = -1
                     }
                 }
             },
@@ -633,6 +689,8 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
 
 @Composable
 private fun PetOne(modifier: Modifier = Modifier, index: Int, shelf: PetShelf) {
+    // pet-dbg: one line per pet that actually composes.
+    LaunchedEffect(Unit) { android.util.Log.w("PETDBG", "one index=$index") }
     val context = LocalContext.current
     val petWidth = PET_HEIGHT * (PET_CELL_W / PET_CELL_H)
     val sheet: ImageBitmap? = remember(index) {
