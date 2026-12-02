@@ -497,7 +497,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 shelf.rev++
                 if (shelf.rev % 150 == 0) android.util.Log.w("PETDBG",
                     "pos " + shown.joinToString { "#$it x=${shelf.x[it].toInt()}" } +
-                        " room=${roomPx.toInt()} band=${bandPx.toInt()}")
+                        " room=${roomPx.toInt()}")
             }
         }
     }
