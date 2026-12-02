@@ -71,6 +71,9 @@ private const val PET_COLS = 8
 private const val PET_ROWS = 5
 private const val PET_CELL_W = 20f
 private const val PET_CELL_H = 11f
+/** Rows of head above the body in the sprite sheets, and the sheets' full cell height. */
+private const val PET_HEAD = 5f
+private const val PET_SHEET_H = 16f
 private const val POSE_IDLE = 0
 private const val POSE_WALK = 1
 private const val POSE_HAPPY = 2
@@ -505,17 +508,20 @@ private fun PetOne(index: Int, shelf: PetShelf) {
         val col = shelf.frame[index].coerceIn(0, PET_COLS - 1)
         val src = IntOffset((col * cellW).toInt(), (row * cellH).toInt())
         val srcSize = IntSize(cellW.toInt(), cellH.toInt())
-        val dst = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
+        // The cell is taller than the body: draw it upward so the feet stay on the same line.
+        val headPx = size.height * (PET_HEAD / PET_CELL_H)
+        val dst = IntSize(size.width.toInt().coerceAtLeast(1), (size.height + headPx).toInt().coerceAtLeast(1))
+        val dy = -headPx.roundToInt()
         val flipped = shelf.facing[index] < 0 && shelf.pose[index] == POSE_WALK
         val centerPivot = Offset(size.width / 2f, size.height / 2f)
         // Landing squash: the body dips and spreads for a moment.
         val sq = shelf.squash[index]
         if (sq > 0f) {
             scale(scaleX = 1f + 0.12f * sq, scaleY = 1f - 0.22f * sq, pivot = Offset(size.width / 2f, size.height)) {
-                petBody(sheetNow, src, srcSize, dst, flipped, centerPivot, propSheet, shelf.prop[index])
+                petBody(sheetNow, src, srcSize, dst, dy, flipped, centerPivot, propSheet, shelf.prop[index])
             }
         } else {
-            petBody(sheetNow, src, srcSize, dst, flipped, centerPivot, propSheet, shelf.prop[index])
+            petBody(sheetNow, src, srcSize, dst, dy, flipped, centerPivot, propSheet, shelf.prop[index])
         }
     }
 }
@@ -525,6 +531,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.petBody(
     src: IntOffset,
     srcSize: IntSize,
     dst: IntSize,
+    dy: Int,
     flipped: Boolean,
     pivot: Offset,
     propSheet: ImageBitmap?,
@@ -532,12 +539,12 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.petBody(
 ) {
     if (flipped) {
         scale(scaleX = -1f, scaleY = 1f, pivot = pivot) {
-            drawImage(sheet, src, srcSize, IntOffset.Zero, dst, filterQuality = FilterQuality.None)
-            drawProp(propSheet, propIdx, dst)
+            drawImage(sheet, src, srcSize, IntOffset(0, dy), dst, filterQuality = FilterQuality.None)
+            drawProp(propSheet, propIdx, dst, dy)
         }
     } else {
-        drawImage(sheet, src, srcSize, IntOffset.Zero, dst, filterQuality = FilterQuality.None)
-        drawProp(propSheet, propIdx, dst)
+        drawImage(sheet, src, srcSize, IntOffset(0, dy), dst, filterQuality = FilterQuality.None)
+        drawProp(propSheet, propIdx, dst, dy)
     }
 }
 
@@ -545,6 +552,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawProp(
     propSheet: ImageBitmap?,
     propIdx: Int,
     dst: IntSize,
+    dy: Int,
 ) {
     if (propIdx < 0 || propSheet == null) return
     val pw = propSheet.width / PROP_CELLS.toFloat()
@@ -552,5 +560,5 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawProp(
     if (pw <= 0f || ph <= 0f) return
     val psrc = IntOffset((propIdx * pw).toInt(), 0)
     val psize = IntSize(pw.toInt(), ph.toInt())
-    drawImage(propSheet, psrc, psize, IntOffset.Zero, dst, filterQuality = FilterQuality.None)
+    drawImage(propSheet, psrc, psize, IntOffset(0, dy), dst, filterQuality = FilterQuality.None)
 }
