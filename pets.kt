@@ -239,10 +239,11 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     }
 
     fun plan(i: Int, work: Boolean) {
-        // Companions idle most of the time; a pose is a small part of the day.
+        // Steady state is standing about and the odd stroll. Poses are a treat, and only while
+        // the agent is busy, so a quiet screen stays quiet.
         val roll = Random.nextFloat()
         when {
-            roll < 0.14f -> {
+            work && roll < 0.16f -> {
                 val list = POSE_MOODS[i]
                 val pose = list[Random.nextInt(list.size)]
                 shelf.doing[i] = pose
@@ -251,20 +252,32 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 shelf.emote[i] = markFor(pose)
                 shelf.emoteT[i] = shelf.left[i]
             }
-            roll < 0.62f -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 5f + Random.nextFloat() * 6f }
-            roll < 0.80f -> {
+            roll < if (work) 0.34f else 0.46f -> {
+                shelf.doing[i] = DO_WAIT
+                shelf.left[i] = 6f + Random.nextFloat() * 7f
+            }
+            roll < if (work) 0.62f else 0.82f -> {
                 shelf.doing[i] = DO_STROLL
                 shelf.goal[i] = (0.02f + Random.nextFloat() * 0.96f) * roomPx
-                shelf.left[i] = 10f
+                shelf.left[i] = 12f
             }
-            roll < 0.90f -> { shelf.doing[i] = DO_LOOK; shelf.left[i] = 2.4f + Random.nextFloat() * 2.2f }
-            roll < 0.97f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 12f + Random.nextFloat() * 10f }
-            roll < 0.99f -> {
+            roll < if (work) 0.78f else 0.91f -> {
+                shelf.doing[i] = DO_LOOK
+                shelf.left[i] = 2.4f + Random.nextFloat() * 2.2f
+            }
+            work && roll < 0.88f -> {
                 shelf.doing[i] = DO_PROP
                 shelf.prop[i] = Random.nextInt(PROP_CELLS - 1)
                 shelf.left[i] = 1.8f + Random.nextFloat() * 1.2f
             }
-            else -> { shelf.doing[i] = DO_WAIT; shelf.left[i] = 5f }
+            !work && roll < 0.97f -> {
+                shelf.doing[i] = DO_NAP
+                shelf.left[i] = 12f + Random.nextFloat() * 10f
+            }
+            else -> {
+                shelf.doing[i] = DO_WAIT
+                shelf.left[i] = 5f + Random.nextFloat() * 5f
+            }
         }
         if (shelf.doing[i] != DO_STROLL) shelf.goal[i] = Float.NaN
     }
