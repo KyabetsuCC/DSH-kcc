@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -471,7 +470,11 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     // A companion lifted out of the row is drawn above it, and a touch only reaches this row
     // while it is inside the row's own bounds: so the row must be as tall as the pile on it.
     val headPx = petHeightPx * (PET_HEAD / PET_CELL_H)
-    val pilePx = shown.maxOf { shelf.air[it] }.coerceAtLeast(0f)
+    // The companion under the finger is left out on purpose: while one is being lifted the dock
+    // must not grow and shove the composer up under it.
+    val pilePx = shown
+        .filter { it != PetGrip.species && shelf.air[it] > 0f && abs(shelf.vy[it]) < 1f }
+        .maxOfOrNull { shelf.air[it] } ?: 0f
     val bandPx = petHeightPx + pilePx
     val bandDp = with(density) { bandPx.toDp() }
     // Live copy for the gesture handler: a pointerInput must not restart mid-drag, so the
@@ -484,15 +487,9 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     Box(
         modifier
             .fillMaxWidth()
-            // The band is as tall as the pile, but only one pet high is reported to the dock:
-            // lifting a companion must not shove the input box around, while a touch up there
-            // still lands on this row. The band's bottom edge is the ground line.
-            .layout { m, c ->
-                val tall = m.measure(androidx.compose.ui.unit.Constraints(maxWidth = c.maxWidth, maxHeight = 4000))
-                val h = petHeightPx.roundToInt()
-                layout(tall.width, h) { tall.placeRelative(0, h - tall.height) }
-            }
             .height(bandDp)
+            // Bottom-anchored: growing for a pile lifts the band's top edge, never the feet.
+            .offset { IntOffset(0, -(band[0] - petHeightPx).roundToInt()) }
             // The row owns the gesture: a stationary node keeps the finger's coordinates stable.
             .pointerInput(shown, roomPx, petWidthPx) {
                 val claim = 3.dp.toPx()
