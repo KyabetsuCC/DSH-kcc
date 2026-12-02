@@ -810,12 +810,21 @@ private fun PetOne(modifier: Modifier = Modifier, index: Int, shelf: PetShelf) {
         // Landing squash: the body dips and spreads for a moment.
         val sq = shelf.squash[index]
         val fit = PET_FIT[index]
+        // whale-sway: the whale has no legs, so its lifted row in the rig is a still picture.
+        // Swing it a little, so being held is not frozen (the others wobble on their legs).
+        val liftSway = if (index == 3 && PetGrip.species == index) sin(shelf.phase[index] * 3.4f) * 2.6f else 0f
         scale(
             scaleX = if (sq > 0f) 1f + 0.12f * sq else 1f,
             scaleY = (if (sq > 0f) 1f - 0.22f * sq else 1f) * fit,
             pivot = Offset(size.width / 2f, size.height),
         ) {
-            petBody(sheetNow, src, srcSize, dst, dy, flipped, centerPivot, propSheet, shelf.prop[index])
+            if (liftSway != 0f) {
+                rotate(degrees = liftSway, pivot = centerPivot) {
+                    petBody(sheetNow, src, srcSize, dst, dy, flipped, centerPivot, propSheet, shelf.prop[index])
+                }
+            } else {
+                petBody(sheetNow, src, srcSize, dst, dy, flipped, centerPivot, propSheet, shelf.prop[index])
+            }
         }
     }
 }
