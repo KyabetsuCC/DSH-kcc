@@ -257,7 +257,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
         shown.forEach { o ->
             if (o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.55f) {
                 val top = shelf.air[o] + petHeightPx
-                if (cur >= top - petHeightPx * 0.35f && top > bestTop) {
+                if (cur >= top - petHeightPx * 0.06f && top > bestTop) {
                     bestTop = top
                     best = o
                 }
@@ -378,7 +378,9 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                     if (carrier >= 0) {
                         if (carrier == i || PetGrip.species == carrier || PetGrip.species == i) {
                             shelf.stack[i] = -1
-                        } else {
+                        } else if (shelf.goal[i] < 0f &&
+                            abs(shelf.x[i] - shelf.x[carrier]) < petWidthPx * 0.25f
+                        ) {
                             shelf.x[i] = shelf.x[carrier]
                             shelf.air[i] = shelf.air[carrier] + petHeightPx
                             shelf.vy[i] = 0f
