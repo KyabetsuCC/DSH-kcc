@@ -249,10 +249,51 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
     fun settleFor(v: Float): Float = v.coerceIn(0f, roomPx)
 
     // What a companion can stand on: the composer, or the head of one standing right below it.
-    fun floorFor(i: Int, cur: Float): Float = 0f
+    // stack-back: a companion let go above another one's head settles on that head and rides
+    // along when the one below walks. Move out from under it and it falls back to the floor.
+    fun floorFor(i: Int, cur: Float): Float {
+        var best = -1
+        var bestTop = -1f
+        shown.forEach { o ->
+            if (o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.55f) {
+                val top = shelf.air[o] + petHeightPx
+                if (cur >= top - petHeightPx * 0.35f && top > bestTop) {
+                    bestTop = top
+                    best = o
+                }
+            }
+        }
+        if (best >= 0) {
+            shelf.stack[i] = best
+            return bestTop
+        }
+        return 0f
+    }
 
     // Dropping a companion onto another one's head is the only way a pile forms.
-    fun stackOf(i: Int) { shelf.stack[i] = -1 }
+    // stack-back: let go above a companion's head and the companion stays up there.
+    fun stackOf(i: Int) {
+        var best = -1
+        var bestTop = Float.MAX_VALUE
+        shown.forEach { o ->
+            if (o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.55f) {
+                val top = shelf.air[o] + petHeightPx
+                val over = shelf.air[i] - top
+                if (over > -petHeightPx * 0.35f && over < petHeightPx * 1.2f && top < bestTop) {
+                    bestTop = top
+                    best = o
+                }
+            }
+        }
+        if (best >= 0) {
+            shelf.stack[i] = best
+            shelf.x[i] = shelf.x[best]
+            shelf.air[i] = bestTop
+            shelf.vy[i] = 0f
+        } else {
+            shelf.stack[i] = -1
+        }
+    }
 
     fun plan(i: Int, work: Boolean) {
         // Steady state is standing about and the odd stroll. Poses are a treat, and only while
@@ -596,6 +637,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         if (dragging) {
                             PetGrip.species = -1
                             shelf.x[who] = settleFor(shelf.x[who])
+                            stackOf(who)
                             PetState.save(context, who, (shelf.x[who] / roomPx).coerceIn(0f, 1f))
                         } else {
                             shelf.cheer[who] = 1.4f
@@ -610,6 +652,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                     if (PetGrip.species >= 0) {
                         val held = PetGrip.species
                         PetGrip.species = -1
+                        stackOf(held)
                     }
                 }
             },
