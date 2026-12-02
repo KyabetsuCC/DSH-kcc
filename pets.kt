@@ -69,7 +69,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 private const val PET_COLS = 8
-private const val PET_ROWS = 5
+private const val PET_ROWS = 7
 private const val PET_CELL_W = 20f
 private const val PET_CELL_H = 11f
 /** Rows of head above the body in the sprite sheets, and the sheets' full cell height. */
@@ -80,6 +80,8 @@ private const val POSE_WALK = 1
 private const val POSE_HAPPY = 2
 private const val POSE_SLEEP = 3
 private const val POSE_PEEK = 4
+private const val POSE_TILT = 5
+private const val POSE_ANGRY = 6
 private const val PROP_CELLS = 4
 /** pet_syms.png: one 20×24 cell per mark — the 20×11 sprite box plus 13 px of head above it. */
 private const val SYM_HEAD = 13f
@@ -101,6 +103,8 @@ private const val DO_STROLL = 1
 private const val DO_LOOK = 2
 private const val DO_NAP = 3
 private const val DO_PROP = 4
+private const val DO_TILT = 5
+private const val DO_ANGRY = 6
 
 /** The four species, in bit order: 0 clawd, 1 cat, 2 dragon, 3 whale. */
 private val PET_SHEETS = intArrayOf(
@@ -182,7 +186,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
         .coerceAtLeast(1f)
     // One body's width of breathing room: how close two companions may stand.
     val gapPx = petWidthPx * 0.72f
-    val liftPx = with(density) { 26.dp.toPx() }
+    val liftPx = with(density) { 112.dp.toPx() }
     val petHeightPx = with(density) { PET_HEIGHT.toPx() }
     // A mark's cell is drawn over the sprite's box plus the headroom above it.
     // The cell is 20 px wide and 24 px tall, so it scales with the sprite: 24/11 of a pet height.
@@ -217,7 +221,15 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                 shelf.left[i] = 9f
             }
             roll < 0.86f -> { shelf.doing[i] = DO_LOOK; shelf.left[i] = 2.2f + Random.nextFloat() * 2f }
-            roll < 0.97f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 10f + Random.nextFloat() * 9f }
+            roll < 0.93f && !work -> { shelf.doing[i] = DO_NAP; shelf.left[i] = 10f + Random.nextFloat() * 9f }
+            roll < 0.942f -> {
+                shelf.doing[i] = DO_TILT
+                shelf.left[i] = 2.4f + Random.nextFloat() * 2f
+            }
+            roll < 0.975f && !work -> {
+                shelf.doing[i] = DO_ANGRY
+                shelf.left[i] = 1.8f + Random.nextFloat() * 1.4f
+            }
             roll < 0.985f -> {
                 shelf.doing[i] = DO_PROP
                 shelf.prop[i] = Random.nextInt(PROP_CELLS - 1)
@@ -307,6 +319,16 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         DO_NAP -> {
                             shelf.pose[i] = POSE_SLEEP
                             shelf.frame[i] = ((shelf.phase[i] / 0.30f).toInt()) % PET_COLS
+                            shelf.bob[i] = 0f
+                        }
+                        DO_TILT -> {
+                            shelf.pose[i] = POSE_TILT
+                            shelf.frame[i] = ((shelf.phase[i] / 0.24f).toInt()) % PET_COLS
+                            shelf.bob[i] = 0f
+                        }
+                        DO_ANGRY -> {
+                            shelf.pose[i] = POSE_ANGRY
+                            shelf.frame[i] = ((shelf.phase[i] / 0.14f).toInt()) % PET_COLS
                             shelf.bob[i] = 0f
                         }
                         DO_LOOK, DO_PROP -> {
