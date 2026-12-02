@@ -209,6 +209,7 @@ private class PetShelf {
     val left = FloatArray(4)
     val goal = FloatArray(4) { Float.NaN }
     val doing = IntArray(4)
+    val stack = IntArray(4) { -1 }
 }
 
 @Composable
@@ -247,14 +248,31 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
 
     // What a companion can stand on: the composer, or the head of one standing right below it.
     fun floorFor(i: Int, cur: Float): Float {
-        var f = 0f
+        val o = shelf.stack[i]
+        return if (o >= 0 && o != i) shelf.air[o] + petHeightPx else 0f
+    }
+
+    // Dropping a companion onto another one's head is the only way a pile forms.
+    fun stackOf(i: Int) {
+        var best = -1
+        var bestTop = Float.MAX_VALUE
         shown.forEach { o ->
             if (o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.52f) {
                 val top = shelf.air[o] + petHeightPx
-                if (top <= cur + petHeightPx * 0.55f && top > f) f = top
+                if (abs(shelf.air[i] - top) <= petHeightPx * 0.9f && top < bestTop) {
+                    bestTop = top
+                    best = o
+                }
             }
         }
-        return f
+        if (best >= 0) {
+            shelf.stack[i] = best
+            shelf.x[i] = shelf.x[best]
+            shelf.air[i] = bestTop
+            shelf.vy[i] = 0f
+        } else {
+            shelf.stack[i] = -1
+        }
     }
 
     fun plan(i: Int, work: Boolean) {
@@ -329,6 +347,17 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                     if (shelf.cheer[i] > 0f) shelf.cheer[i] = (shelf.cheer[i] - dt).coerceAtLeast(0f)
                     if (shelf.jiggle[i] > 0f) shelf.jiggle[i] = (shelf.jiggle[i] - dt).coerceAtLeast(0f)
                     if (shelf.squash[i] > 0f) shelf.squash[i] = (shelf.squash[i] - dt / 0.20f).coerceAtLeast(0f)
+                    // A passenger is glued to its carrier; if the carrier is grabbed it slides off.
+                    val carrier = shelf.stack[i]
+                    if (carrier >= 0) {
+                        if (carrier == i || PetGrip.species == carrier || PetGrip.species == i) {
+                            shelf.stack[i] = -1
+                        } else {
+                            shelf.x[i] = shelf.x[carrier]
+                            shelf.air[i] = shelf.air[carrier] + petHeightPx
+                            shelf.vy[i] = 0f
+                        }
+                    }
                     // Height: held up by the finger, otherwise falling under gravity.
                     if (PetGrip.species == i) {
                         shelf.air[i] = liftPx
@@ -510,6 +539,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
             // The row owns the gesture: a stationary node keeps the finger's coordinates stable.
             .pointerInput(shown, roomPx, petWidthPx) {
                 val claim = 3.dp.toPx()
+                try {
                 awaitPointerEventScope {
                     while (true) {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -541,6 +571,8 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             if (!dragging && (change.position.x - down.position.x).absoluteValue > claim) {
                                 dragging = true
                                 PetGrip.species = who
+                                shelf.stack[who] = -1
+                                shown.forEach { o -> if (shelf.stack[o] == who) shelf.stack[o] = -1 }
                                 shelf.jiggle[who] = 0.30f
                                 shelf.vy[who] = 0f
                                 shelf.goal[who] = Float.NaN
@@ -558,6 +590,7 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                         if (dragging) {
                             PetGrip.species = -1
                             shelf.x[who] = settleFor(shelf.x[who])
+                            stackOf(who)
                             PetState.save(context, who, (shelf.x[who] / roomPx).coerceIn(0f, 1f))
                         } else {
                             shelf.cheer[who] = 1.4f
@@ -565,6 +598,14 @@ fun PetStage(modifier: Modifier = Modifier, working: Boolean = false) {
                             shelf.emote[who] = EMOTE_BY_SPECIES[who]
                             shelf.emoteT[who] = 1.4f
                         }
+                    }
+                }
+                } finally {
+                    // Whatever happened, a lift must end: a stuck grip would leave one pet in the air.
+                    if (PetGrip.species >= 0) {
+                        val held = PetGrip.species
+                        PetGrip.species = -1
+                        stackOf(held)
                     }
                 }
             },
