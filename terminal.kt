@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -73,6 +76,49 @@ private val TKey = Color(0xFF1A1D24)
 
 private val Mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp, color = TFg)
 
+/**
+ * 内置终端缺的 npm / pnpm / npx：App 只带 node 和 pnpm 本体。
+ * 装到 files/bin（该目录本来就在终端的 PATH 上），指向 App 自带的 node + pnpm。
+ */
+private object TerminalShims {
+    fun install(ctx: Context) {
+        val bin = File(ctx.filesDir, "bin")
+        if (!bin.exists() && !bin.mkdirs()) return
+        val node = File(bin, "node").absolutePath
+        val pnpmPath = File(bin, "pnpm").absolutePath
+        val engine = File(ctx.filesDir, "engine").absolutePath
+        val scripts = mapOf(
+            "pnpm" to """
+                #!/system/bin/sh
+                # DSH 自动生成：App 自带的 pnpm。
+                for f in @ENGINE@/*/node_modules/pnpm/bin/pnpm.mjs; do
+                  [ -f "${'$'}{f}" ] && exec @NODE@ "${'$'}{f}" "${'$'}{@}"
+                done
+                echo "pnpm: App 自带的 pnpm 没找到（@ENGINE@）" >&2
+                exit 127
+            """,
+            "npm" to """
+                #!/system/bin/sh
+                # DSH 自动生成：npm 走 pnpm。
+                exec @PNPM@ "${'$'}{@}"
+            """,
+            "npx" to """
+                #!/system/bin/sh
+                # DSH 自动生成：npx 走 pnpm exec。
+                exec @PNPM@ exec "${'$'}{@}"
+            """
+        )
+        for ((name, body) in scripts) {
+            try {
+                val f = File(bin, name)
+                f.writeText(body.trimIndent().replace("@ENGINE@", engine).replace("@NODE@", node).replace("@PNPM@", pnpmPath) + "\n")
+                f.setExecutable(true, false)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+}
+
 /** 常驻 sh 进程：写入命令 + 结束标记，读线程按标记切分输出。 */
 private class ShSession {
     private var proc: Process? = null
@@ -90,6 +136,13 @@ private class ShSession {
         env["TMPDIR"] = ctx.cacheDir.absolutePath
         env["PATH"] = ctx.filesDir.absolutePath + "/bin:/system/bin:/system/xbin"
         env["TERM"] = "dumb"
+        env["DSH_HOME"] = File(ctx.filesDir, "dsh-home").absolutePath
+        env["DSH_PROFILE"] = File(ctx.filesDir, "dsh-home/profiles/android").absolutePath
+        env["DSH_BIN"] = File(ctx.filesDir, "bin").absolutePath
+        if (env["npm_config_registry"].isNullOrBlank()) {
+            env["npm_config_registry"] = "https://registry.npmmirror.com"
+        }
+        TerminalShims.install(ctx)
         pb.redirectErrorStream(true)
         proc = pb.start()
     }
@@ -115,7 +168,7 @@ private class ShSession {
         Thread {
             try {
                 val w = p.outputStream
-                w.write((cmd + "\necho " + MARK + "\$?\n").toByteArray())
+                w.write((cmd + "\necho " + MARK + "${'$'}?\n").toByteArray())
                 w.flush()
             } catch (_: Throwable) {}
         }.start()
@@ -161,6 +214,9 @@ fun TerminalOverlay(onClose: () -> Unit) {
     var ctrlOn by remember { mutableStateOf(false) }
     var shiftOn by remember { mutableStateOf(false) }
     var altOn by remember { mutableStateOf(false) }
+    var follow by remember { mutableStateOf(true) }
+    var fontSp by remember { mutableIntStateOf(12) }
+    val mono = remember(fontSp) { Mono.copy(fontSize = fontSp.sp, lineHeight = (fontSp * 1.5f).sp) }
     val history = remember { mutableStateListOf<String>() }
     var hIdx by remember { mutableIntStateOf(-1) }
     val scroll = rememberScrollState()
@@ -184,7 +240,7 @@ fun TerminalOverlay(onClose: () -> Unit) {
         history.add(cmd)
         hIdx = -1
         if (!session.alive()) session.start(ctx)
-        session.append("\$ " + cmd + "\n")
+        session.append("${'$'} " + cmd + "\n")
         tf = TextFieldValue("")
         busy = true
         session.submit(cmd)
@@ -238,8 +294,13 @@ fun TerminalOverlay(onClose: () -> Unit) {
         }
     }
 
+    fun jumpBottom() {
+        follow = true
+        scope.launch { scroll.animateScrollTo(scroll.maxValue) }
+    }
+
     LaunchedEffect(tick) {
-        scroll.animateScrollTo(scroll.maxValue)
+        if (follow) scroll.animateScrollTo(scroll.maxValue)
     }
 
     val body = session.text()
@@ -255,6 +316,16 @@ fun TerminalOverlay(onClose: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 Box(Modifier.size(6.dp).background(if (session.alive()) TAccent else TDim, RoundedCornerShape(3.dp)))
                 Spacer(Modifier.weight(1f))
+                Text(
+                    "A-",
+                    style = Mono.copy(fontSize = 12.sp, color = TFg),
+                    modifier = Modifier.clickable { if (fontSp > 10) fontSp-- }.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+                Text(
+                    "A+",
+                    style = Mono.copy(fontSize = 12.sp, color = TFg),
+                    modifier = Modifier.clickable { if (fontSp < 18) fontSp++ }.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
                 IconBtn(R.drawable.ic_copy, { selOpen = true }, size = 40.dp, iconSize = 17.dp, tint = TFg, contentDescription = "选择并复制")
                 IconBtn(R.drawable.ic_plus, {
                     session.start(ctx)
@@ -268,27 +339,37 @@ fun TerminalOverlay(onClose: () -> Unit) {
                     .background(TPanel, RoundedCornerShape(10.dp))
                     .padding(12.dp)
                     .verticalScroll(scroll)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                if (ev.changes.any { it.pressed }) {
+                                    follow = scroll.value >= scroll.maxValue - 32
+                                }
+                            }
+                        }
+                    }
             ) {
-                Text("sh · " + File(ctx.filesDir, "home").absolutePath, style = Mono.copy(color = TDim, fontSize = 10.sp))
+                Text("sh · " + File(ctx.filesDir, "home").absolutePath, style = mono.copy(color = TDim))
                 Spacer(Modifier.height(6.dp))
-                Text(body, style = Mono)
+                Text(body, style = mono)
                 Row {
-                    Text("\$ ", style = Mono.copy(color = TAccent))
+                    Text("\$ ", style = mono.copy(color = TAccent))
                     BasicTextField(
                         value = tf,
                         onValueChange = { typed(it) },
-                        textStyle = Mono,
+                        textStyle = mono,
                         cursorBrush = SolidColor(TAccent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { submit() }),
                         modifier = Modifier.weight(1f).focusRequester(focus)
                     )
                 }
-                if (busy) Text("…", style = Mono.copy(color = TDim))
+                if (busy) Text("…", style = mono.copy(color = TDim))
             }
 
             Row(
-                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp).horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 TermKey("Esc", 1f) { tf = TextFieldValue(""); resetMods() }
@@ -326,6 +407,7 @@ fun TerminalOverlay(onClose: () -> Unit) {
                     }
                 }
                 TermKey("Alt", 1f, active = altOn) { altOn = !altOn; ctrlOn = false; shiftOn = false }
+                TermKey("Shift", 1f, active = shiftOn) { shiftOn = !shiftOn; ctrlOn = false; altOn = false }
                 TermKey("Del", 1f) {
                     val t = tf.text
                     val p = tf.selection.start
@@ -334,6 +416,10 @@ fun TerminalOverlay(onClose: () -> Unit) {
                         tf = TextFieldValue(next, TextRange(p))
                     }
                 }
+                TermKey("Clear", 1f) { session.clear(); refresh() }
+                TermKey("↓底", 1f) { jumpBottom() }
+                TermKey("插件", 1.4f) { insert("cd ${'$'}DSH_PROFILE") }
+                TermKey("装", 0.8f) { insert("pnpm add ") }
             }
         }
     }
@@ -372,7 +458,7 @@ fun TerminalOverlay(onClose: () -> Unit) {
 private fun androidx.compose.foundation.layout.RowScope.TermKey(label: String, w: Float, active: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier
-            .weight(w)
+            .width((w * 34).dp)
             .background(if (active) TAccent else TKey, RoundedCornerShape(7.dp))
             .clickable { onClick() }
             .padding(vertical = 8.dp),
