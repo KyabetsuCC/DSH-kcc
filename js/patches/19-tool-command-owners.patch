@@ -4,7 +4,7 @@
  		return this.guards.isEmpty();
  	}
  };
-+// DSH-Android: the nearest Loader entry on this context's fiber chain.
++// DSH-Android (js patch 19): the nearest Loader entry on this context's fiber chain.
 +function registrationOwner(ctx) {
 +	let fiber = ctx?.fiber;
 +	const seen = new Set();
@@ -65,7 +65,7 @@
  			const registered = normalizeDefinition(definition);
 -			return this.layers.effect(this.ctx, (layer) => layer.commands.insert(registered.definition.name, registered), { label: "commands.register()" });
 +			const dispose = this.layers.effect(this.ctx, (layer) => layer.commands.insert(registered.definition.name, registered), { label: "commands.register()" });
-+			// DSH-Android: remember which Loader entry registered this command.
++			// DSH-Android (js patch 19): remember which Loader entry registered this command.
 +			const name = registered.definition.name;
 +			let fiber = this.ctx?.fiber;
 +			const seen = new Set();
