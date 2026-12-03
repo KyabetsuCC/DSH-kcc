@@ -325,6 +325,7 @@ jobs:
           node patch_fix152.js
           node patch_fix153.js
           node patch_fix154.js
+          node patch_fix155.js
           node patch_fix82.js
           node patch_fix62.js
           grep -c "border-states" app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt || true
@@ -334,6 +335,7 @@ jobs:
           grep -c "drawer-wall" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
           grep -c "dsw_users_outline" app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt || true
           grep -c "withWebUi(webUiOf)" app/src/main/java/io/github/jackwener/dsh/core/extensions/ExtensionsClient.kt || true
+          grep -c "fun recentEvents(" app/src/main/java/io/github/jackwener/dsh/core/data/Database.kt || true
           grep -c "ext_web_ui_title" app/src/main/res/values/strings_extensions.xml || true
           grep -c "bubble-look: the picture chip" app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt || true
           grep -c "table-ink:" app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt || true
