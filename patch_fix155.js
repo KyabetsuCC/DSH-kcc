@@ -8,13 +8,17 @@
 // Enable: commit engine-target.txt holding an exact version (e.g. 0.2.2-rc.5).
 // Without that file this script does nothing, and the build keeps the official engine.
 //
-// Fail-soft by design: if anything goes wrong the official engine.zip is restored and the
-// build continues, so a broken experiment can never produce a broken APK.
+// Fail-soft by design: on any failure the official engine.zip is restored, the error tail
+// is written to toolchains/out/engine/engine-build-error.txt (readable from the APK with
+// unzip -p ... assets/engine-build-error.txt) and the build continues.
 const fs = require('fs');
-const { execSync } = require('child_process');
+const path = require('path');
+const { spawnSync } = require('child_process');
 
 const OUT = 'toolchains/out/engine';
+const TMP = 'toolchains/tmp/engine-hook';
 const TARGET_FILE = 'engine-target.txt';
+const ERR = OUT + '/engine-build-error.txt';
 
 function done(msg) {
   console.log(msg);
@@ -32,15 +36,26 @@ if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(target)) {
 
 console.log('patch_fix155: building engine from js/build-engine.sh at @deepseek-ai/dsh@' + target);
 
-// Keep a copy of whatever the previous step produced, so a failure cannot ship a half tree.
+// Backups live OUTSIDE the assets directory: anything left in OUT is packaged into the APK.
+fs.mkdirSync(TMP, { recursive: true });
 const keep = [];
 for (const name of ['engine.zip', 'engine.sha256', 'engine-version.txt']) {
-  const f = OUT + '/' + name;
+  const f = path.join(OUT, name);
   if (fs.existsSync(f)) {
-    const b = OUT + '/' + name + '.official';
+    const b = path.join(TMP, name);
     fs.copyFileSync(f, b);
     keep.push([b, f]);
   }
+}
+try { fs.rmSync(ERR, { force: true }); } catch (_) {}
+
+let tail = '';
+function run(cmd, args, opts) {
+  const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
+  const outText = (r.stdout || '') + (r.stderr || '');
+  if (outText) process.stdout.write(outText);
+  tail = (tail + outText).slice(-4000);
+  if (r.status !== 0) throw new Error(cmd + ' exited ' + r.status);
 }
 
 try {
@@ -49,31 +64,25 @@ try {
   j.dependencies['@deepseek-ai/dsh'] = target;
   fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
 
-  // The committed lockfile pins the old dsh; build-engine.sh runs `npm ci`, which needs a
-  // lock that matches package.json, so refresh the lock only (no install here).
   console.log('patch_fix155: refreshing js/engine/package-lock.json');
-  execSync('npm install --package-lock-only --ignore-scripts --no-audit --no-fund --loglevel=error', {
-    cwd: 'js/engine',
-    stdio: 'inherit',
-    env: process.env,
-  });
+  run('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: 'js/engine' });
 
   console.log('patch_fix155: running js/build-engine.sh (this takes a few minutes)');
-  execSync('bash js/build-engine.sh', {
-    stdio: 'inherit',
-    env: { ...process.env, AGENT_DIR: process.cwd() },
-  });
+  run('bash', ['js/build-engine.sh'], { env: { ...process.env, AGENT_DIR: process.cwd() } });
 
-  const zip = OUT + '/engine.zip';
-  const st = fs.statSync(zip);
+  const st = fs.statSync(OUT + '/engine.zip');
   const ver = fs.readFileSync(OUT + '/engine-version.txt', 'utf8').trim();
+  if (!ver.startsWith(target)) throw new Error('engine-version.txt is ' + ver + ', expected ' + target);
   console.log('patch_fix155: OK engine.zip ' + (st.size / 1048576).toFixed(1) + ' MB, version ' + ver);
-  for (const pair of keep) fs.rmSync(pair[0], { force: true });
+  try { fs.rmSync(ERR, { force: true }); } catch (_) {}
 } catch (e) {
   console.log('patch_fix155: ENGINE BUILD FAILED — restoring the official engine');
-  console.log(String((e && e.message) || e).slice(0, 500));
   for (const pair of keep) {
     try { fs.copyFileSync(pair[0], pair[1]); } catch (_) {}
   }
+  const msg = 'target=' + target + '\n' + String((e && e.message) || e) + '\n--- tail ---\n' + tail;
+  try { fs.writeFileSync(ERR, msg); } catch (_) {}
+  console.log(msg.slice(0, 800));
 }
+try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (_) {}
 process.exit(0);
