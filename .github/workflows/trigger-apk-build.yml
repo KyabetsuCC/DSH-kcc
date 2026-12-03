@@ -1,0 +1,34 @@
+name: trigger-apk-build
+# Purpose: build-apk.yml is workflow_dispatch-only, so a commit cannot start it.
+# Edit .build-trigger (first line = version name, e.g. 0.2.35) and push; this dispatches
+# the real APK build with that version, versionCode auto-incremented as usual.
+on:
+  push:
+    paths:
+      - '.build-trigger'
+permissions:
+  contents: read
+  actions: write
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read requested version from .build-trigger
+        id: v
+        run: |
+          VER="$(head -n1 .build-trigger | tr -d '[:space:]')"
+          echo "requested=$VER"
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+      - name: Dispatch build-apk.yml
+        run: |
+          set -o pipefail
+          BODY="{\"ref\":\"main\",\"inputs\":{\"ver\":\"${{ steps.v.outputs.ver }}\",\"ball_size_dp\":\"40\"}}"
+          echo "payload: $BODY"
+          curl -sS -X POST \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/build-apk.yml/dispatches" \
+            -d "$BODY" \
+            -w "\nHTTP=%{http_code}\n"
