@@ -64,6 +64,20 @@ try {
   j.dependencies['@deepseek-ai/dsh'] = target;
   fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
 
+  // Some backports were folded into newer upstream releases. A patch that only contains
+  // comments is obsolete, not a failure: GNU patch rejects it as "only garbage" and aborts
+  // the entire engine build. Remove just those marker files in the temporary engine stage.
+  const patchDir = 'js/patches';
+  for (const name of fs.readdirSync(patchDir)) {
+    if (!name.endsWith('.patch')) continue;
+    const p = path.join(patchDir, name);
+    const text = fs.readFileSync(p, 'utf8');
+    if (!/^---\s/m.test(text) && !/^\+\+\+\s/m.test(text)) {
+      fs.renameSync(p, p + '.upstreamed');
+      console.log('patch_fix155: upstreamed/no-op engine patch ' + name);
+    }
+  }
+
   console.log('patch_fix155: refreshing js/engine/package-lock.json');
   run('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: 'js/engine' });
 
