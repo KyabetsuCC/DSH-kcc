@@ -87,6 +87,18 @@ try {
   }
   fs.writeFileSync(builder, buildSource.replace(oldCheck, newCheck));
 
+  // 0.2.2's loader imports these two host-side UI manifests even on Android. The old
+  // prune removed every dsh-client-ui-* package on the assumption that only a browser
+  // needed them. Keep just these two host entries; all other browser-only UI packages
+  // are still pruned. Their host imports need only Cordis, which is already shared.
+  const pruneSource = fs.readFileSync(builder, 'utf8');
+  const oldPrune = 'for d in "$NM"/@deepseek-ai/dsh-client-ui-*; do rm -rf "$d"; done';
+  const newPrune = 'for d in "$NM"/@deepseek-ai/dsh-client-ui-*; do case "$(basename "$d")" in dsh-client-ui-agent-preset|dsh-client-ui-cordis) ;; *) rm -rf "$d" ;; esac; done';
+  if (!pruneSource.includes(oldPrune) && !pruneSource.includes(newPrune)) {
+    throw new Error('build-engine.sh client-ui prune anchor missing');
+  }
+  fs.writeFileSync(builder, pruneSource.replace(oldPrune, newPrune));
+
   // Some backports were folded into newer upstream releases. A patch that only contains
   // comments is obsolete, not a failure: GNU patch rejects it as "only garbage" and aborts
   // the entire engine build. Remove just those marker files in the temporary engine stage.
@@ -99,6 +111,20 @@ try {
       fs.renameSync(p, p + '.upstreamed');
       console.log('patch_fix155: upstreamed/no-op engine patch ' + name);
     }
+  }
+
+  // dsh 0.2.2 keeps the same account-task predicate but no longer exports it. Importing
+  // that name made the whole android-account plugin fail before its inject could resolve.
+  // Copy the original two-line predicate into the phone bridge, preserving its semantics.
+  if (target === '0.2.2-rc.5') {
+    const accountFile = 'js/packages/plugin-account/index.js';
+    let accountSource = fs.readFileSync(accountFile, 'utf8');
+    accountSource = accountSource.replace("import { isRunningAccountTask } from '@deepseek-ai/dsh-deepseek-account'\n", '');
+    const marker = "import { createLoopbackServer } from './loopback.js'\n";
+    if (!accountSource.includes(marker)) throw new Error('plugin-account import anchor missing');
+    const predicate = marker + '\n// Upstream 0.2.2 stopped exporting this unchanged predicate.\nconst isRunningAccountTask = agent => agent.status === \'running\' && agent.session.requestContext()?.provider === \'deepseek-account\'\n';
+    accountSource = accountSource.replace(marker, predicate);
+    fs.writeFileSync(accountFile, accountSource);
   }
 
   console.log('patch_fix155: refreshing js/engine/package-lock.json');
