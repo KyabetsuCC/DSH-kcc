@@ -64,6 +64,29 @@ try {
   j.dependencies['@deepseek-ai/dsh'] = target;
   fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
 
+  // The Android glue deliberately pins engines.dsh so a mismatched engine cannot boot.
+  // Move that pin together with the requested engine, but leave every other constraint alone.
+  for (const name of fs.readdirSync('js/packages')) {
+    const f = path.join('js/packages', name, 'package.json');
+    if (!fs.existsSync(f)) continue;
+    const manifest = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (manifest.engines && typeof manifest.engines.dsh === 'string') {
+      manifest.engines.dsh = target;
+      fs.writeFileSync(f, JSON.stringify(manifest, null, 2) + '\n');
+    }
+  }
+
+  // PROFILE_TEMPLATES moved from dsh-app-boot to dsh-official-bundles in 0.2.2.
+  // Accept the canonical location of either engine generation in the build verification.
+  const builder = 'js/build-engine.sh';
+  const oldCheck = String.raw`grep -q '"@dsh-android/bundle-android"' "$NM/@deepseek-ai/dsh-app-boot/lib/index.js" || die "profile template patch missing"`;
+  const newCheck = String.raw`(grep -q '"@dsh-android/bundle-android"' "$NM/@deepseek-ai/dsh-app-boot/lib/index.js" || grep -q '"@dsh-android/bundle-android"' "$NM/@deepseek-ai/dsh-official-bundles/lib/index.js") || die "profile template patch missing"`;
+  const buildSource = fs.readFileSync(builder, 'utf8');
+  if (!buildSource.includes(oldCheck) && !buildSource.includes(newCheck)) {
+    throw new Error('build-engine.sh profile verification anchor missing');
+  }
+  fs.writeFileSync(builder, buildSource.replace(oldCheck, newCheck));
+
   // Some backports were folded into newer upstream releases. A patch that only contains
   // comments is obsolete, not a failure: GNU patch rejects it as "only garbage" and aborts
   // the entire engine build. Remove just those marker files in the temporary engine stage.
