@@ -1,7 +1,8 @@
 name: trigger-apk-build
 # Purpose: build-apk.yml is workflow_dispatch-only, so a commit cannot start it.
-# Edit .build-trigger (first line = version name, e.g. 0.2.35) and push; this dispatches
-# the real APK build with that version, versionCode auto-incremented as usual.
+# Edit .build-trigger and push; first line = version name (e.g. 0.2.35),
+# second line = app_id (package name; default kyabetsu.cc.dsh -- build-apk.yml only
+# publishes the Release when app_id is non-empty).
 on:
   push:
     paths:
@@ -14,16 +15,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Read requested version from .build-trigger
+      - name: Read .build-trigger
         id: v
         run: |
-          VER="$(head -n1 .build-trigger | tr -d '[:space:]')"
-          echo "requested=$VER"
+          VER="$(sed -n 1p .build-trigger | tr -d '[:space:]')"
+          APPID="$(sed -n 2p .build-trigger | tr -d '[:space:]')"
+          [ -n "$APPID" ] || APPID="kyabetsu.cc.dsh"
+          echo "ver=$VER app_id=$APPID"
           echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          echo "app_id=$APPID" >> "$GITHUB_OUTPUT"
       - name: Dispatch build-apk.yml
         run: |
           set -o pipefail
-          BODY="{\"ref\":\"main\",\"inputs\":{\"ver\":\"${{ steps.v.outputs.ver }}\",\"ball_size_dp\":\"40\"}}"
+          BODY="{\"ref\":\"main\",\"inputs\":{\"ver\":\"${{ steps.v.outputs.ver }}\",\"app_id\":\"${{ steps.v.outputs.app_id }}\",\"app_name\":\"DSH\",\"ball_size_dp\":\"40\"}}"
           echo "payload: $BODY"
           curl -sS -X POST \
             -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
