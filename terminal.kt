@@ -117,6 +117,27 @@ private object TerminalShims {
             }
         }
     }
+
+    /** App 自带的 pnpm.mjs（engine 目录里的 sha 随构建变化）。 */
+    fun pnpmJs(ctx: Context): String? {
+        val engine = File(ctx.filesDir, "engine")
+        return engine.listFiles()?.asSequence()
+            ?.map { File(it, "node_modules/pnpm/bin/pnpm.mjs") }
+            ?.firstOrNull { it.isFile }
+            ?.absolutePath
+    }
+
+    /**
+     * Android 不允许执行 App 数据目录里的脚本（sh 会报 Permission denied），
+     * 所以用 shell 函数补 pnpm / npm / npx —— 只在 sh 里定义，不落盘、不需要 exec 权限。
+     */
+    fun bootstrap(ctx: Context): String {
+        val pnpm = pnpmJs(ctx) ?: return ""
+        val node = File(File(ctx.filesDir, "bin"), "node").absolutePath
+        return "pnpm() { '" + node + "' '" + pnpm + "' \"$@\"; }\n" +
+            "npm() { pnpm \"$@\"; }\n" +
+            "npx() { pnpm dlx \"$@\"; }\n"
+    }
 }
 
 /** 常驻 sh 进程：写入命令 + 结束标记，读线程按标记切分输出。 */
@@ -145,6 +166,14 @@ private class ShSession {
         TerminalShims.install(ctx)
         pb.redirectErrorStream(true)
         proc = pb.start()
+        val boot = TerminalShims.bootstrap(ctx)
+        if (boot.isNotEmpty()) {
+            try {
+                proc?.outputStream?.write(boot.toByteArray())
+                proc?.outputStream?.flush()
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     fun kill() {
