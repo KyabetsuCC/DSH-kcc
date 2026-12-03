@@ -1,9 +1,3 @@
---- a/@deepseek-ai/dsh-sdk-jsonrpc-server/lib/index.js
-+++ b/@deepseek-ai/dsh-sdk-jsonrpc-server/lib/index.js
-@@ -67,6 +67,7 @@
- 	async initialize(params) {
- 		if (params.approvalRequests !== void 0 && typeof params.approvalRequests !== "boolean") throw new TypeError("initialize approvalRequests must be a boolean");
- 		if (params.userQuestions !== void 0 && typeof params.userQuestions !== "boolean") throw new TypeError("initialize userQuestions must be a boolean");
-+		if (params.reasoningEffort !== void 0 && (typeof params.reasoningEffort !== "string" || params.reasoningEffort.length === 0)) throw new TypeError("initialize reasoningEffort must be a non-empty string");
- 		if (params.maxTokens !== void 0 && (!Number.isSafeInteger(params.maxTokens) || params.maxTokens <= 0)) throw new TypeError("initialize maxTokens must be a positive safe integer");
- 		const cwd = resolve(params.cwd);
+# Retired for dsh 0.2.2: both features are now native in dsh-sdk-jsonrpc-server.
+# Keeping a unified diff here would make patch --forward reject the already-applied
+# changes. Remove this file's .patch extension or leave this comment as the no-op.
