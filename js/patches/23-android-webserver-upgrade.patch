@@ -1,0 +1,44 @@
+--- a/@dsh-android/plugin-account/loopback.js
++++ b/@dsh-android/plugin-account/loopback.js
+@@ -112,6 +112,7 @@
+ export function createLoopbackServer({ locale, scheme, appPackage, onComplete, log }) {
+   const exact = new Map()
+   const prefixes = new Map()
++  const upgrades = new Map()
+   let server
+   let listening
+ 
+@@ -145,6 +146,17 @@
+       table.set(r.path, r)
+       return () => { if (table.get(r.path) === r) table.delete(r.path) }
+     },
++    /**
++     * Register an exact-path HTTP upgrade route. 0.2.2's api-gateway opens a
++     * WebSocket stream on the host webServer; the phone's loopback server owns
++     * the only listening socket, so it must dispatch upgrades itself.
++     */
++    registerUpgrade(r) {
++      if (r.kind !== undefined && r.kind !== 'exact') throw new Error('loopback: upgrade routes must be exact')
++      if (upgrades.has(r.path)) throw new Error(`loopback: duplicate upgrade route "${r.path}"`)
++      upgrades.set(r.path, r)
++      return () => { if (upgrades.get(r.path) === r) upgrades.delete(r.path) }
++    },
+     get port() { return server?.address()?.port },
+     get origin() {
+       const port = server?.address()?.port
+@@ -160,6 +172,15 @@
+             else res.writeHead(500).end()
+           })
+         })
++        server.on('upgrade', (req, socket, head) => {
++          const fail = error => { log?.(`upgrade handler failed: ${error?.message ?? error}`); socket.destroy() }
++          socket.on('error', fail)
++          let pathname
++          try { pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname } catch { socket.destroy(); return }
++          const upgrade = upgrades.get(pathname)
++          if (upgrade === undefined) { socket.destroy(); return }
++          try { Promise.resolve(upgrade.handler(req, socket, head)).catch(fail) } catch (error) { fail(error) }
++        })
+         server.once('error', reject)
+         server.listen(0, '127.0.0.1', () => {
+           server.off('error', reject)
