@@ -70,6 +70,31 @@ function repairBallEdge() {
 }
 repairBallEdge();
 
+// Compact drawer used to shrink the brand header, New Session and the three panel entries too.
+// The setting is meant for the Sessions column only: keep the header and the panel fixed, let
+// the session heading/rows continue to use compact.
+function repairCompactDrawer() {
+  const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt';
+  if (!fs.existsSync(file)) return console.log('patch_fix155: compact drawer repair skipped (no file)');
+  let s = fs.readFileSync(file, 'utf8');
+  let changed = 0;
+  const reps = [
+    ['height(if (compact) 34.dp else 56.dp)', 'height(56.dp)'],
+    ['padding(bottom = if (compact) 2.dp else 12.dp).fillMaxWidth().height(if (compact) 26.dp else 40.dp)', 'padding(bottom = 12.dp).fillMaxWidth().height(40.dp)'],
+    ['heightIn(min = if (io.github.jackwener.dsh.core.data.UiPrefs.compactDrawer) 26.dp else 40.dp)', 'heightIn(min = 40.dp)'],
+    ['vertical = if (io.github.jackwener.dsh.core.data.UiPrefs.compactDrawer) 4.dp else 7.dp', 'vertical = 7.dp'],
+  ];
+  for (const [a, b] of reps) {
+    if (!s.includes(a)) continue;
+    s = s.split(a).join(b);
+    changed += 1;
+  }
+  if (changed === 0) return console.log('patch_fix155: compact drawer repair already applied');
+  fs.writeFileSync(file, s);
+  console.log('patch_fix155: compact now affects only the Sessions column');
+}
+repairCompactDrawer();
+
 if (!fs.existsSync(TARGET_FILE)) {
   done('SKIP patch_fix155: reverted in 0.2.35, and no engine-target.txt (official engine kept)');
 }
