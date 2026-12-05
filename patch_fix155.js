@@ -90,7 +90,7 @@ import android.graphics.drawable.AnimatedImageDrawable
 import android.view.View
 import io.github.jackwener.dsh.R
 
-/** Draws the official tail GIF with its white matte keyed out (64 px working surface). */
+/** Draws the official tail GIF with its white matte keyed out and the empty margin cropped. */
 class TailGifView(context: Context) : View(context) {
     private val size = 64
     private val frame = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -108,7 +108,8 @@ class TailGifView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val d = gif ?: return
         frame.eraseColor(0)
-        d.setBounds(0, 0, size, size)
+        // The GIF's tail sits in a wide white field. Zoom 1.5x and crop it to fill the box.
+        d.setBounds(-16, -16, size + 16, size + 16)
         d.draw(frameCanvas)
         frame.getPixels(pixels, 0, size, 0, 0, size, size)
         for (i in pixels.indices) {
@@ -184,7 +185,7 @@ function addThinkingTail() {
         const block = '    if (io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail) {\n' +
           '        androidx.compose.ui.viewinterop.AndroidView(\n' +
           '            factory = { ctx -> TailGifView(ctx) },\n' +
-          '            modifier = Modifier.size(width, width),\n' +
+          '            modifier = Modifier.size(width * 1.5f, width * 1.5f),\n' +
           '        )\n' +
           '        return\n' +
           '    }\n';
