@@ -1,34 +1,11 @@
-// 155 — REVERTED in 0.2.35 (session-replay truncation). See git history.
-//
-// This file is also the engine-build hook. The workflow calls it after the official
-// engine has been unpacked into toolchains/out/engine and before Gradle runs, so it can
-// replace that engine with one built from js/build-engine.sh at a different
-// @deepseek-ai/dsh version.
-//
-// Enable: commit engine-target.txt holding an exact version (e.g. 0.2.2-rc.5).
-// Without that file this script does nothing, and the build keeps the official engine.
-//
-// Fail-soft by design: on any failure the official engine.zip is restored, the error tail
-// is written to toolchains/out/engine/engine-build-error.txt (readable from the APK with
-// unzip -p ... assets/engine-build-error.txt) and the build continues.
+// 155 — UI build hook. The engine experiment is off (engine-target.txt=off), so this file only
+// carries the native UI repairs; it runs after the official engine is unpacked and before Gradle.
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const OUT = 'toolchains/out/engine';
-const TMP = 'toolchains/tmp/engine-hook';
-const TARGET_FILE = 'engine-target.txt';
-const ERR = OUT + '/engine-build-error.txt';
-
-function done(msg) {
-  console.log(msg);
-  process.exit(0);
-}
-
-// UI repair (independent of the engine experiment): patch 91's incremental step cache kept the
-// same MutableList instance while appending blocks, so Compose kept skipping the live step group
-// and only a re-open or the finished turn showed the later thinking/tool rows. Restore the
-// original per-block-list segmentation; it is correct and still cheap for phone-sized turns.
+// patch 91's incremental step cache reused one MutableList while appending blocks, so Compose
+// skipped the live StepGroup and later rows appeared only after reopening or at turn end.
 function repairStreamSegments() {
   const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt';
   if (!fs.existsSync(file)) return console.log('patch_fix155: stream repair skipped (no file)');
@@ -53,8 +30,7 @@ function repairStreamSegments() {
 }
 repairStreamSegments();
 
-// The floating ball kept a hard-coded 8dp edge margin. Make the default flush with the screen
-// edge (the drag snap uses the same value), leaving the user's own drag position untouched.
+// Floating ball: hard-coded 8dp edge margin -> flush.
 function repairBallEdge() {
   const file = 'app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt';
   if (!fs.existsSync(file)) return console.log('patch_fix155: ball edge repair skipped (no file)');
@@ -70,9 +46,7 @@ function repairBallEdge() {
 }
 repairBallEdge();
 
-// Compact drawer used to shrink the brand header, New Session and the three panel entries too.
-// The setting is meant for the Sessions column only: keep the header and the panel fixed, let
-// the session heading/rows continue to use compact.
+// Compact drawer: keep the brand/header/New Session/panel fixed; only Sessions uses compact.
 function repairCompactDrawer() {
   const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt';
   if (!fs.existsSync(file)) return console.log('patch_fix155: compact drawer repair skipped (no file)');
@@ -95,9 +69,8 @@ function repairCompactDrawer() {
 }
 repairCompactDrawer();
 
-// Releasing a companion cleared PetGrip while it was still at liftPx; the pile height then
-// counted that falling pet, grew the stage and pushed the composer up until it landed (or kept
-// it up when it landed on another pet). Only settled stacked pets may raise the dock.
+// Releasing a pet cleared PetGrip while it was still at liftPx; the pile height then counted the
+// falling pet and pushed the composer up until it landed. Only settled stacked pets may grow it.
 function repairPetDock() {
   const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt';
   if (!fs.existsSync(file)) return console.log('patch_fix155: pet dock repair skipped (no file)');
@@ -111,130 +84,94 @@ function repairPetDock() {
 }
 repairPetDock();
 
-if (!fs.existsSync(TARGET_FILE)) {
-  done('SKIP patch_fix155: reverted in 0.2.35, and no engine-target.txt (official engine kept)');
-}
+// Official whale-tail clip for the running status. The clip is the status-rotator reference asset;
+// fetch it at build time, keep a 1x1 GIF fallback so a network hiccup cannot break compilation.
+function addThinkingTail() {
+  const D = 'app/src/main/java/io/github/jackwener/dsh';
+  const raw = 'app/src/main/res/raw';
+  fs.mkdirSync(raw, { recursive: true });
+  const gif = raw + '/thinking_tail.gif';
+  fs.writeFileSync(gif, Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));
+  const url = 'https://raw.githubusercontent.com/01Virex/dsh-status-rotator/main/assets/references/official-tail.gif';
+  const dl = spawnSync('curl', ['-sL', '-f', '--max-time', '90', '-o', gif, url], { encoding: 'utf8' });
+  console.log('patch_fix155: thinking-tail gif ' + (dl.status === 0 ? fs.statSync(gif).size + ' bytes' : 'fallback 1x1'));
 
-const target = fs.readFileSync(TARGET_FILE, 'utf8').trim();
-if (!target || target === 'off') {
-  done('SKIP patch_fix155: engine-target.txt is off (official engine kept)');
-}
-if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(target)) {
-  done('SKIP patch_fix155: engine-target.txt must hold an exact version, got: ' + target);
-}
-
-console.log('patch_fix155: building engine from js/build-engine.sh at @deepseek-ai/dsh@' + target);
-
-// Backups live OUTSIDE the assets directory: anything left in OUT is packaged into the APK.
-fs.mkdirSync(TMP, { recursive: true });
-const keep = [];
-for (const name of ['engine.zip', 'engine.sha256', 'engine-version.txt']) {
-  const f = path.join(OUT, name);
-  if (fs.existsSync(f)) {
-    const b = path.join(TMP, name);
-    fs.copyFileSync(f, b);
-    keep.push([b, f]);
-  }
-}
-try { fs.rmSync(ERR, { force: true }); } catch (_) {}
-
-let tail = '';
-function run(cmd, args, opts) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
-  const outText = (r.stdout || '') + (r.stderr || '');
-  if (outText) process.stdout.write(outText);
-  tail = (tail + outText).slice(-4000);
-  if (r.status !== 0) throw new Error(cmd + ' exited ' + r.status);
-}
-
-try {
-  const p = 'js/engine/package.json';
-  const j = JSON.parse(fs.readFileSync(p, 'utf8'));
-  j.dependencies['@deepseek-ai/dsh'] = target;
-  fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
-
-  // The Android glue deliberately pins engines.dsh so a mismatched engine cannot boot.
-  // Move that pin together with the requested engine, but leave every other constraint alone.
-  for (const name of fs.readdirSync('js/packages')) {
-    const f = path.join('js/packages', name, 'package.json');
-    if (!fs.existsSync(f)) continue;
-    const manifest = JSON.parse(fs.readFileSync(f, 'utf8'));
-    if (manifest.engines && typeof manifest.engines.dsh === 'string') {
-      manifest.engines.dsh = target;
-      fs.writeFileSync(f, JSON.stringify(manifest, null, 2) + '\n');
+  const prefFile = D + '/core/data/UiPrefs.kt';
+  if (fs.existsSync(prefFile)) {
+    let s = fs.readFileSync(prefFile, 'utf8');
+    if (!s.includes('var thinkingTail')) {
+      const a = '    var immersive by mutableStateOf(false)\n}';
+      if (s.includes(a)) s = s.replace(a, '    var immersive by mutableStateOf(false)\n\n    /** Running status uses the official whale-tail clip instead of the vector whale. */\n    var thinkingTail by mutableStateOf(false)\n}');
+      fs.writeFileSync(prefFile, s);
     }
   }
 
-  // PROFILE_TEMPLATES moved from dsh-app-boot to dsh-official-bundles in 0.2.2.
-  // Accept the canonical location of either engine generation in the build verification.
-  const builder = 'js/build-engine.sh';
-  const oldCheck = String.raw`grep -q '"@dsh-android/bundle-android"' "$NM/@deepseek-ai/dsh-app-boot/lib/index.js" || die "profile template patch missing"`;
-  const newCheck = String.raw`(grep -q '"@dsh-android/bundle-android"' "$NM/@deepseek-ai/dsh-app-boot/lib/index.js" || grep -q '"@dsh-android/bundle-android"' "$NM/@deepseek-ai/dsh-official-bundles/lib/index.js") || die "profile template patch missing"`;
-  const buildSource = fs.readFileSync(builder, 'utf8');
-  if (!buildSource.includes(oldCheck) && !buildSource.includes(newCheck)) {
-    throw new Error('build-engine.sh profile verification anchor missing');
-  }
-  fs.writeFileSync(builder, buildSource.replace(oldCheck, newCheck));
-
-  // 0.2.2's loader imports these two host-side UI manifests even on Android. The old
-  // prune removed every dsh-client-ui-* package on the assumption that only a browser
-  // needed them. Keep just these two host entries; all other browser-only UI packages
-  // are still pruned. Their host imports need only Cordis, which is already shared.
-  const pruneSource = fs.readFileSync(builder, 'utf8');
-  const oldPrune = 'for d in "$NM"/@deepseek-ai/dsh-client-ui-*; do rm -rf "$d"; done';
-  const newPrune = 'for d in "$NM"/@deepseek-ai/dsh-client-ui-*; do case "$(basename "$d")" in dsh-client-ui-agent-preset|dsh-client-ui-cordis) ;; *) rm -rf "$d" ;; esac; done';
-  if (!pruneSource.includes(oldPrune) && !pruneSource.includes(newPrune)) {
-    throw new Error('build-engine.sh client-ui prune anchor missing');
-  }
-  fs.writeFileSync(builder, pruneSource.replace(oldPrune, newPrune));
-
-  // Some backports were folded into newer upstream releases. A patch that only contains
-  // comments is obsolete, not a failure: GNU patch rejects it as "only garbage" and aborts
-  // the entire engine build. Remove just those marker files in the temporary engine stage.
-  const patchDir = 'js/patches';
-  for (const name of fs.readdirSync(patchDir)) {
-    if (!name.endsWith('.patch')) continue;
-    const p = path.join(patchDir, name);
-    const text = fs.readFileSync(p, 'utf8');
-    if (!/^---\s/m.test(text) && !/^\+\+\+\s/m.test(text)) {
-      fs.renameSync(p, p + '.upstreamed');
-      console.log('patch_fix155: upstreamed/no-op engine patch ' + name);
+  const settings = D + '/feature/settings/SettingsScreen.kt';
+  if (fs.existsSync(settings)) {
+    let s = fs.readFileSync(settings, 'utf8');
+    if (!s.includes('set_thinking_tail')) {
+      const a = '        SettingsRow(stringResource(R.string.set_cost_currency),';
+      if (s.includes(a)) {
+        const block = '        val tailCtx = androidx.compose.ui.platform.LocalContext.current\n' +
+          '        var tailOn by androidx.compose.runtime.remember(tailCtx) { androidx.compose.runtime.mutableStateOf(tailCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).getBoolean("thinking_tail", false)) }\n' +
+          '        SettingsRow(stringResource(R.string.set_thinking_tail), stringResource(R.string.set_thinking_tail_desc), divider = true) {\n' +
+          '            DSwitch(tailOn, { on ->\n' +
+          '                tailOn = on\n' +
+          '                io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail = on\n' +
+          '                tailCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("thinking_tail", on).apply()\n' +
+          '            })\n' +
+          '        }\n';
+        s = s.replace(a, block + a);
+        fs.writeFileSync(settings, s);
+      }
     }
   }
 
-  // dsh 0.2.2 keeps the same account-task predicate but no longer exports it. Importing
-  // that name made the whole android-account plugin fail before its inject could resolve.
-  // Copy the original two-line predicate into the phone bridge, preserving its semantics.
-  if (target === '0.2.2-rc.5') {
-    const accountFile = 'js/packages/plugin-account/index.js';
-    let accountSource = fs.readFileSync(accountFile, 'utf8');
-    accountSource = accountSource.replace("import { isRunningAccountTask } from '@deepseek-ai/dsh-deepseek-account'\n", '');
-    const marker = "import { createLoopbackServer } from './loopback.js'\n";
-    if (!marker || !accountSource.includes(marker)) throw new Error('plugin-account import anchor missing');
-    const predicate = marker + '\n// Upstream 0.2.2 stopped exporting this unchanged predicate.\nconst isRunningAccountTask = agent => agent.status === \'running\' && agent.session.requestContext()?.provider === \'deepseek-account\'\n';
-    accountSource = accountSource.replace(marker, predicate);
-    fs.writeFileSync(accountFile, accountSource);
+  const brand = D + '/core/designsystem/Brand.kt';
+  if (fs.existsSync(brand)) {
+    let s = fs.readFileSync(brand, 'utf8');
+    if (!s.includes('R.raw.thinking_tail')) {
+      const a = 'fun SwimmingWhale(width: Dp = 14.dp, tint: Color = Dsh.colors.deepDiving) {\n';
+      if (s.includes(a)) {
+        const block = '    val whaleCtx = androidx.compose.ui.platform.LocalContext.current\n' +
+          '    androidx.compose.runtime.LaunchedEffect(Unit) {\n' +
+          '        io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail =\n' +
+          '            whaleCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).getBoolean("thinking_tail", false)\n' +
+          '    }\n' +
+          '    if (io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail) {\n' +
+          '        val drawable = androidx.compose.runtime.remember {\n' +
+          '            runCatching {\n' +
+          '                android.graphics.drawable.AnimatedImageDrawable.createFromResourceStream(\n' +
+          '                    whaleCtx.resources, null, whaleCtx.resources.openRawResource(R.raw.thinking_tail), "thinking_tail"\n' +
+          '                )\n' +
+          '            }.getOrNull()\n' +
+          '        }\n' +
+          '        if (drawable != null) {\n' +
+          '            drawable.start()\n' +
+          '            androidx.compose.ui.viewinterop.AndroidView(\n' +
+          '                factory = { ctx -> android.widget.ImageView(ctx).apply { setImageDrawable(drawable); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER } },\n' +
+          '                modifier = Modifier.size(width, width),\n' +
+          '            )\n' +
+          '            return\n' +
+          '        }\n' +
+          '    }\n';
+        s = s.replace(a, a + block);
+        fs.writeFileSync(brand, s);
+      }
+    }
   }
 
-  console.log('patch_fix155: refreshing js/engine/package-lock.json');
-  run('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: 'js/engine' });
-
-  console.log('patch_fix155: running js/build-engine.sh (this takes a few minutes)');
-  run('bash', ['js/build-engine.sh'], { env: { ...process.env, AGENT_DIR: process.cwd() } });
-
-  const st = fs.statSync(OUT + '/engine.zip');
-  const ver = fs.readFileSync(OUT + '/engine-version.txt', 'utf8').trim();
-  if (!ver.startsWith(target)) throw new Error('engine-version.txt is ' + ver + ', expected ' + target);
-  console.log('patch_fix155: OK engine.zip ' + (st.size / 1048576).toFixed(1) + ' MB, version ' + ver);
-  try { fs.rmSync(ERR, { force: true }); } catch (_) {}
-} catch (e) {
-  console.log('patch_fix155: ENGINE BUILD FAILED — restoring the official engine');
-  for (const pair of keep) {
-    try { fs.copyFileSync(pair[0], pair[1]); } catch (_) {}
+  for (const [file, zh] of [['app/src/main/res/values/strings.xml', true], ['app/src/main/res/values-en/strings.xml', false]]) {
+    if (!fs.existsSync(file)) continue;
+    let s = fs.readFileSync(file, 'utf8');
+    if (s.includes('set_thinking_tail')) continue;
+    const add = zh
+      ? '    <string name="set_thinking_tail">官方鲸尾</string>\n    <string name="set_thinking_tail_desc">状态行改用官方鲸鱼尾巴动画</string>\n'
+      : '    <string name="set_thinking_tail">Official tail</string>\n    <string name="set_thinking_tail_desc">Use the official whale-tail clip for the running status</string>\n';
+    fs.writeFileSync(file, s.replace('</resources>', add + '</resources>'));
   }
-  const msg = 'target=' + target + '\n' + String((e && e.message) || e) + '\n--- tail ---\n' + tail;
-  try { fs.writeFileSync(ERR, msg); } catch (_) {}
-  console.log(msg.slice(0, 800));
+  console.log('patch_fix155: thinking-tail preference added');
 }
-try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (_) {}
+addThinkingTail();
+
 process.exit(0);
