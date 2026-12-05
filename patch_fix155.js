@@ -1,70 +1,17 @@
+// 0.2.64 wrapper. The 0.2.63 hook is fetched from the pinned commit and run as a child,
+// then this file applies the state-driven tail and the rotating status text.
 const fs = require('fs');
-const vm = require('vm');
-const zlib = require('zlib');
 const { spawnSync } = require('child_process');
-
-function repairStreamSegments() {
-  const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt';
-  if (!fs.existsSync(file)) return;
-  let s = fs.readFileSync(file, 'utf8');
-  if (!s.includes('segCache.segs.last() += b')) return;
-  const start = s.indexOf('    // process-blocks-incremental: remember(blocks)');
-  const end = s.indexOf('\n    Column(verticalArrangement', start);
-  if (start < 0 || end < 0) return;
-  const original = '    val segments = remember(blocks) {\n' +
-    '        val out = mutableListOf<List<Block>>()\n' +
-    '        var run = mutableListOf<Block>()\n' +
-    '        for (b in blocks) {\n' +
-    '            if (b is Block.Reasoning || b is Block.Tool) run += b\n' +
-    '            else { if (run.isNotEmpty()) { out += run; run = mutableListOf() }; out += listOf(b) }\n' +
-    '        }\n' +
-    '        if (run.isNotEmpty()) out += run\n' +
-    '        out\n' +
-    '    }\n';
-  fs.writeFileSync(file, s.slice(0, start) + original + s.slice(end + 1));
+const legacy = process.env.OLD_HOOK || '/tmp/patch_fix155_legacy.js';
+if (!fs.existsSync(legacy) || fs.statSync(legacy).size < 5000) {
+  const url = 'https://raw.githubusercontent.com/KyabetsuCC/DSH-kcc/bf83bfe53787302b99b353bcd1f45fdb35ec5ef2/patch_fix155.js';
+  const r = spawnSync('curl', ['-sSL', '--retry', '3', '--max-time', '60', '-o', legacy, url], { stdio: 'inherit' });
+  if (r.status !== 0) { console.log('patch_fix155: legacy hook download failed'); process.exit(1); }
 }
-repairStreamSegments();
-
-function repairBallEdge() {
-  const file = 'app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt';
-  if (!fs.existsSync(file)) return;
-  let s = fs.readFileSync(file, 'utf8');
-  const marker = '        val margin = 0\n';
-  if (s.includes(marker)) return;
-  const old = '        val margin = (8 * resources.displayMetrics.density).toInt()\n';
-  const at = s.indexOf(old);
-  if (at < 0) return;
-  fs.writeFileSync(file, s.slice(0, at) + marker + s.slice(at + old.length));
-}
-repairBallEdge();
-
-function repairCompactDrawer() {
-  const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt';
-  if (!fs.existsSync(file)) return;
-  let s = fs.readFileSync(file, 'utf8');
-  const reps = [
-    ['height(if (compact) 34.dp else 56.dp)', 'height(56.dp)'],
-    ['padding(bottom = if (compact) 2.dp else 12.dp).fillMaxWidth().height(if (compact) 26.dp else 40.dp)', 'padding(bottom = 12.dp).fillMaxWidth().height(40.dp)'],
-    ['heightIn(min = if (io.github.jackwener.dsh.core.data.UiPrefs.compactDrawer) 26.dp else 40.dp)', 'heightIn(min = 40.dp)'],
-    ['vertical = if (io.github.jackwener.dsh.core.data.UiPrefs.compactDrawer) 4.dp else 7.dp', 'vertical = 7.dp'],
-  ];
-  for (const [a, b] of reps) s = s.split(a).join(b);
-  fs.writeFileSync(file, s);
-}
-repairCompactDrawer();
-
-function repairPetDock() {
-  const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt';
-  if (!fs.existsSync(file)) return;
-  let s = fs.readFileSync(file, 'utf8');
-  const old = '.filter { it != PetGrip.species && shelf.air[it] > 0f && abs(shelf.vy[it]) < 1f }';
-  const fixed = '.filter { it != PetGrip.species && shelf.stack[it] >= 0 && shelf.air[it] > 0f && abs(shelf.vy[it]) < 1f }';
-  if (!s.includes(old)) return;
-  fs.writeFileSync(file, s.replace(old, fixed));
-}
-repairPetDock();
-
-function writeTailSvgView() {
+const run = spawnSync(process.execPath, [legacy], { cwd: process.cwd(), stdio: 'inherit' });
+if (run.status !== 0) process.exit(run.status);
+// 0.2.64: tail motion driven by tool/state + gentle acceleration; rotating status text.
+function writeTailSvgView64() {
   const file = 'app/src/main/java/io/github/jackwener/dsh/core/designsystem/TailSvgView.kt';
   const code = `package io.github.jackwener.dsh.core.designsystem
 
@@ -89,21 +36,20 @@ import androidx.compose.ui.unit.dp
 import io.github.jackwener.dsh.R
 import java.util.zip.GZIPInputStream
 
-/** Official tail as 150 transparent vector frames (20 ms each, 3 s loop). */
+/** Official tail as 150 transparent vector frames (20 ms each at 1x, ~3 s loop). */
 @Composable
-fun TailSvg(width: Dp = 14.dp, tint: Color = Dsh.colors.deepDiving) {
+fun TailSvg(width: Dp = 14.dp, tint: Color = Dsh.colors.deepDiving, motion: Int = 1, speed: Float = 1f) {
     val context = LocalContext.current
-    var motion by remember { mutableIntStateOf(1) }
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(4000); motion = if (motion >= 4) 1 else motion + 1 } }
     val paths = remember(motion) { loadTailPaths(context, motion) }
     if (paths.isEmpty()) { Whale(width = width, tint = tint); return }
     var frame by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(motion, speed) {
         val start = System.nanoTime()
+        val step = (20_000_000.0 / speed.coerceIn(0.75f, 3f)).toLong().coerceAtLeast(4_000_000L)
         while (true) {
             withFrameNanos { now ->
                 val elapsed = (now - start).coerceAtLeast(0L)
-                frame = ((elapsed / 20_000_000L) % paths.size).toInt()
+                frame = ((elapsed / step) % paths.size).toInt()
             }
         }
     }
@@ -144,129 +90,148 @@ private fun parseTailPath(data: String): Path {
 `;
   fs.writeFileSync(file, code);
 }
-writeTailSvgView();
+writeTailSvgView64();
 
-function decodeSmooth({ frames, points, chunks }) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const data = chunks.join('');
-  let off = 0, zeros = 0;
-  const ru = () => { let v = 0, sh = 0, d; do { d = alphabet.indexOf(data[off++]); v += (d & 31) * 2 ** sh; sh += 5; } while (d & 32); return v; };
-  const rd = () => { if (zeros) { zeros--; return 0; } let v = ru(); if (!v) { zeros = ru() - 1; return 0; } v--; return v & 1 ? -(v + 1) / 2 : v / 2; };
-  return Array.from({ length: frames }, () => points.map(count => {
-    let x = 0, y = 0, dx = 0, dy = 0;
-    const pts = [];
-    for (let i = 0; i < count; i++) {
-      dx += rd(); dy += rd(); x += dx; y += dy;
-      if (i % 4 === 0) pts.push((x / 1000) + ' ' + (y / 1000));
+function fixWhale64() {
+  const file = 'app/src/main/java/io/github/jackwener/dsh/core/designsystem/Brand.kt';
+  if (!fs.existsSync(file)) return;
+  let s = fs.readFileSync(file, 'utf8');
+  s = s.replace('fun SwimmingWhale(width: Dp = 14.dp, tint: Color = Dsh.colors.deepDiving) {',
+    'fun SwimmingWhale(width: Dp = 14.dp, tint: Color = Dsh.colors.deepDiving, motion: Int = 1, speed: Float = 1f) {');
+  const old = `    val whaleCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val p = whaleCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE)
+        io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail = p.getBoolean("thinking_tail", false)
+        io.github.jackwener.dsh.core.data.UiPrefs.tailStyle = p.getInt("thinking_tail_style", 1)
     }
-    return 'M ' + pts.join(' L ') + ' Z';
-  }).join(' '));
+    if (io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail) { TailSvg(width, tint); return }
+`;
+  const neu = `    val whaleCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val p = whaleCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE)
+        io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail = p.getBoolean("thinking_tail", false)
+        io.github.jackwener.dsh.core.data.UiPrefs.statusRotate = p.getBoolean("status_rotate", false)
+    }
+    if (io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail) { TailSvg(width, tint, motion, speed); return }
+`;
+  if (s.includes(old)) s = s.replace(old, neu);
+  fs.writeFileSync(file, s);
 }
+fixWhale64();
 
-function writeTailSvgData() {
-  const raw = 'app/src/main/res/raw';
-  fs.mkdirSync(raw, { recursive: true });
-  const out = raw + '/tail_paths.gz';
-  fs.writeFileSync(out, zlib.gzipSync(JSON.stringify({ official: [] })));
-  const tmp = 'tail-client.js';
-  const url = 'https://raw.githubusercontent.com/01Virex/dsh-status-rotator/main/lib/client.js';
-  const dl = spawnSync('curl', ['-sL', '-f', '--max-time', '90', '-o', tmp, url], { encoding: 'utf8' });
-  if (dl.status !== 0) return console.log('patch_fix155: tail SVG download failed; vector fallback');
-  try {
-    const src = fs.readFileSync(tmp, 'utf8');
-    const arr = text => JSON.parse(text.replace(/,\s*\]/g, ']'));
-    const base = arr(src.match(/const TAIL_OFFICIAL_BASE = (\[[\s\S]*?\]);/)[0].replace('const TAIL_OFFICIAL_BASE = ', ''));
-    const deltas = arr(src.match(/const TAIL_OFFICIAL_DELTAS = (\[[\s\S]*?\]);/)[0].replace('const TAIL_OFFICIAL_DELTAS = ', ''));
-    const timeline = arr(src.match(/const TAIL_OFFICIAL_TIMELINE = (\[[\s\S]*?\]);/)[0].replace('const TAIL_OFFICIAL_TIMELINE = ', ''));
-    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-    const shapes = deltas.map(encoded => {
-      const points = [];
-      for (let i = 0; i < encoded.length; i += 2) points.push((base[i] + alphabet.indexOf(encoded[i]) - 32) + ' ' + (base[i + 1] + alphabet.indexOf(encoded[i + 1]) - 32));
-      return 'M ' + points.join(' L ') + ' Z';
-    });
-    const official = timeline.map(i => shapes[i]);
-    const smoothLiteral = src.match(/const TAIL_SMOOTH_DATA = (\{[\s\S]*?\n\t\t\t\});/)[1];
-    const smooth = vm.runInNewContext('(' + smoothLiteral + ')');
-    const data = { official, wag: decodeSmooth(smooth.wag), sway: decodeSmooth(smooth.sway), twist: decodeSmooth(smooth.twist) };
-    fs.writeFileSync(out, zlib.gzipSync(JSON.stringify(data), { level: 9 }));
-    console.log('patch_fix155: tail SVG frames ' + Object.values(data).map(a => a.length).join('/'));
-  } catch (e) {
-    console.log('patch_fix155: tail SVG decode failed: ' + e.message);
-  }
+function fixRunningIndicator64() {
+  const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt';
+  if (!fs.existsSync(file)) return;
+  let s = fs.readFileSync(file, 'utf8');
+  const start = s.indexOf('/** dsh RunningStatus: whale +');
+  const end = s.indexOf('\n/**\n * Prompts DSH itself sends', start);
+  if (start < 0 || end < 0) return;
+  const code = `/** dsh RunningStatus: whale + "深度求索中，用时 …" in deep-diving blue with shimmer, ticking each second. */
+@Composable
+fun RunningIndicator(live: SessionLive, lastTurn: Turn?) {
+    val c = Dsh.colors
+    val context = LocalContext.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    val start = lastTurn?.takeIf { it.status == TurnStatus.Running }?.let { it.user?.time ?: it.startTime } ?: live.runStartedAt ?: now
+    val running = lastTurn?.takeIf { it.status == TurnStatus.Running }
+    val tool = running?.blocks?.lastOrNull { it is Block.Tool && it.state == ToolState.Running } as Block.Tool?
+    val toolCount = running?.blocks?.count { it is Block.Tool } ?: 0
+    val elapsedMs = (now - start).coerceAtLeast(0L)
+    val special = live.startingEngine || live.waitingForUnlock || live.waitingForNetwork || live.takeover != null ||
+        live.approval != null || live.permission != null || live.question != null
+    // Tool-heavy work turns the tail up through wag/sway/twist; plain thinking stays official.
+    val tailMotion = when {
+        special -> 1
+        tool != null && toolCount >= 3 -> 4
+        tool != null && toolCount >= 2 -> 3
+        tool != null -> 2
+        else -> 1
+    }
+    val baseSpeed = when {
+        elapsedMs >= 300_000 -> 2.5f
+        elapsedMs >= 180_000 -> 2.0f
+        elapsedMs >= 120_000 -> 1.75f
+        elapsedMs >= 60_000 -> 1.5f
+        elapsedMs >= 30_000 -> 1.25f
+        else -> 1f
+    }
+    val tailSpeed = baseSpeed + if (tool != null) 0.25f else 0f
+    val statusText = when {
+        live.startingEngine -> stringResource(R.string.starting_engine)
+        live.waitingForUnlock -> stringResource(R.string.waiting_unlock)
+        live.waitingForNetwork -> stringResource(R.string.waiting_network)
+        live.takeover != null -> stringResource(R.string.takeover_title)
+        live.approval != null || live.permission != null -> stringResource(R.string.waiting_approval_inline)
+        live.question != null -> stringResource(R.string.waiting_answer_inline)
+        tool != null -> stringResource(R.string.deep_diving_activity, stringResource(ToolPresentation.info(tool.name).activity.live), Fmt.duration(context, elapsedMs))
+        else -> stringResource(R.string.deep_diving, Fmt.duration(context, elapsedMs))
+    }
+    val phrases = if (java.util.Locale.getDefault().language == "zh") listOf(
+        "正在深度求索…", "整理思路中…", "核对上下文…", "推演下一步…", "翻查记忆…", "验证假设…",
+        "压缩思考…", "寻找更短的解法…", "梳理关键点…", "准备动手…", "继续下潜…", "收尾检查…"
+    ) else listOf(
+        "Deep diving…", "Thinking it through…", "Checking context…", "Tracing the next step…", "Searching memory…", "Testing an assumption…",
+        "Compressing thoughts…", "Looking for a shorter path…", "Sorting key points…", "Getting ready to act…", "Descending further…", "Wrapping up…"
+    )
+    val text = if (io.github.jackwener.dsh.core.data.UiPrefs.statusRotate && !special && tool == null)
+        phrases[((now / 4000L) % phrases.size).toInt()] else statusText
+    Column(Modifier.padding(top = 4.dp)) {
+        if (lastTurn?.blocks?.isNotEmpty() == true) HDivider(Modifier.padding(bottom = 4.dp))
+        Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SwimmingWhale(14.dp, c.deepDiving, tailMotion, tailSpeed)
+            ShimmerText(text, DshType.xxs12.copy(lineHeight = DshType.xxs12.lineHeight), c.deepDiving, true, highlight = c.deepDivingShimmer)
+        }
+    }
 }
-if (!fs.existsSync('app/src/main/res/raw/tail_paths.gz') || fs.statSync('app/src/main/res/raw/tail_paths.gz').size < 10000) writeTailSvgData();
+`;
+  s = s.slice(0, start) + code + s.slice(end);
+  fs.writeFileSync(file, s);
+}
+fixRunningIndicator64();
 
-function addThinkingTail() {
-  const D = 'app/src/main/java/io/github/jackwener/dsh';
-  const prefFile = D + '/core/data/UiPrefs.kt';
-  if (fs.existsSync(prefFile)) {
-    let s = fs.readFileSync(prefFile, 'utf8');
-    if (!s.includes('var thinkingTail')) {
-      const a = '    var immersive by mutableStateOf(false)';
-      if (s.includes(a)) s = s.replace(a, '    var immersive by mutableStateOf(false)\n\n    /** Running status uses the official whale-tail vector instead of the vector whale. */\n    var thinkingTail by mutableStateOf(false)\n    var tailStyle by mutableIntStateOf(1)');
-      fs.writeFileSync(prefFile, s);
+function addStatusRotate64() {
+  const pref = 'app/src/main/java/io/github/jackwener/dsh/core/data/UiPrefs.kt';
+  if (fs.existsSync(pref)) {
+    let s = fs.readFileSync(pref, 'utf8');
+    if (!s.includes('var statusRotate')) {
+      s = s.replace('    var immersive by mutableStateOf(false)', '    var immersive by mutableStateOf(false)\n\n    /** 思考中的状态文案每 4 秒轮换一句。 */\n    var statusRotate by mutableStateOf(false)');
+      fs.writeFileSync(pref, s);
     }
   }
-
-  const settings = D + '/feature/settings/SettingsScreen.kt';
+  const settings = 'app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt';
   if (fs.existsSync(settings)) {
     let s = fs.readFileSync(settings, 'utf8');
-    if (!s.includes('set_thinking_tail')) {
-      const a = '        SettingsRow(stringResource(R.string.set_cost_currency),';
-      if (s.includes(a)) {
-        const block = '        val tailCtx = androidx.compose.ui.platform.LocalContext.current\n' +
-          '        var tailOn by androidx.compose.runtime.remember(tailCtx) { androidx.compose.runtime.mutableStateOf(tailCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).getBoolean("thinking_tail", false)) }\n' +
-          '        SettingsRow(stringResource(R.string.set_thinking_tail), stringResource(R.string.set_thinking_tail_desc), divider = true) {\n' +
-          '            DSwitch(tailOn, { on ->\n' +
-          '                tailOn = on\n' +
-          '                io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail = on\n' +
-          '                tailCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("thinking_tail", on).apply()\n' +
-          '            })\n' +
-          '        }\n' +
-          '        if (false) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {\n' +
-          '            listOf(R.string.tail_official to 1, R.string.tail_wag to 2, R.string.tail_sway to 3, R.string.tail_twist to 4).forEach { pair ->\n' +
-          '                val on = io.github.jackwener.dsh.core.data.UiPrefs.tailStyle == pair.second\n' +
-          '                Text(stringResource(pair.first), style = DshType.xxs12m, color = if (on) Dsh.colors.business else Dsh.colors.labelSecondary,\n' +
-          '                    modifier = Modifier.clip(Radius.sm).background(if (on) Dsh.colors.business.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent).border(0.5.dp, if (on) Dsh.colors.business else Dsh.colors.borderL2, Radius.sm).clickable {\n' +
-          '                        io.github.jackwener.dsh.core.data.UiPrefs.tailStyle = pair.second\n' +
-          '                        tailCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).edit().putInt("thinking_tail_style", pair.second).apply()\n' +
-          '                    }.padding(horizontal = 8.dp, vertical = 4.dp))\n' +
-          '            }\n' +
-          '        }\n';
-        s = s.replace(a, block + a);
-        fs.writeFileSync(settings, s);
-      }
+    const anchor = `        SettingsRow(stringResource(R.string.set_busy_send), stringResource(R.string.set_busy_send_desc), stacked = true) {
+            Segmented(listOf(stringResource(R.string.busy_queue), stringResource(R.string.busy_steer)), s.busySend.ordinal, { vm.setBusySend(BusySend.entries[it]) })
+        }`;
+    if (!s.includes('set_status_rotate') && s.includes(anchor)) {
+      const rows = `
+        SettingsRow(stringResource(R.string.set_status_rotate), stringResource(R.string.set_status_rotate_desc), trailing = {
+            DSwitch(io.github.jackwener.dsh.core.data.UiPrefs.statusRotate, { on ->
+                io.github.jackwener.dsh.core.data.UiPrefs.statusRotate = on
+                context.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("status_rotate", on).apply()
+            })
+        })
+        SettingsRow(stringResource(R.string.set_thinking_tail), stringResource(R.string.set_thinking_tail_desc), trailing = {
+            DSwitch(io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail, { on ->
+                io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail = on
+                context.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("thinking_tail", on).apply()
+            })
+        })`;
+      s = s.replace(anchor, anchor + rows);
+      fs.writeFileSync(settings, s);
     }
   }
-
-  const brand = D + '/core/designsystem/Brand.kt';
-  if (fs.existsSync(brand)) {
-    let s = fs.readFileSync(brand, 'utf8');
-    if (!s.includes('TailSvg(')) {
-      const a = 'fun SwimmingWhale(width: Dp = 14.dp, tint: Color = Dsh.colors.deepDiving) {\n';
-      if (s.includes(a)) {
-        const block = '    val whaleCtx = androidx.compose.ui.platform.LocalContext.current\n' +
-          '    androidx.compose.runtime.LaunchedEffect(Unit) {\n' +
-          '        val p = whaleCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE)\n' +
-          '        io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail = p.getBoolean("thinking_tail", false)\n' +
-          '        io.github.jackwener.dsh.core.data.UiPrefs.tailStyle = p.getInt("thinking_tail_style", 1)\n' +
-          '    }\n' +
-          '    if (io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail) { TailSvg(width, tint); return }\n';
-        s = s.replace(a, a + block);
-        fs.writeFileSync(brand, s);
-      }
-    }
-  }
-
-  for (const [file, lang] of [['app/src/main/res/values/strings.xml', 'zh'], ['app/src/main/res/values-en/strings.xml', 'en']]) {
+  for (const [file, zh] of [['app/src/main/res/values/strings.xml', true], ['app/src/main/res/values-en/strings.xml', false]]) {
     if (!fs.existsSync(file)) continue;
     let s = fs.readFileSync(file, 'utf8');
-    if (s.includes('set_thinking_tail')) continue;
-    const add = lang === 'zh'
-      ? '    <string name="set_thinking_tail">官方鲸尾</string>\n    <string name="set_thinking_tail_desc">状态行改用官方鲸鱼尾巴动画</string>\n    <string name="tail_official">官方</string>\n    <string name="tail_wag">翻转</string>\n    <string name="tail_sway">左右</string>\n    <string name="tail_twist">扭转</string>\n'
-      : '    <string name="set_thinking_tail">Official tail</string>\n    <string name="set_thinking_tail_desc">Use the official whale-tail clip for the running status</string>\n    <string name="tail_official">Official</string>\n    <string name="tail_wag">Wag</string>\n    <string name="tail_sway">Sway</string>\n    <string name="tail_twist">Twist</string>\n';
-    fs.writeFileSync(file, s.replace('</resources>', add + '</resources>'));
+    if (s.includes('set_status_rotate')) continue;
+    const add = zh
+      ? '    <string name="set_status_rotate">状态文案轮换</string>\n    <string name="set_status_rotate_desc">思考时每 4 秒换一句状态提示</string>\n'
+      : '    <string name="set_status_rotate">Rotating status text</string>\n    <string name="set_status_rotate_desc">Change the thinking hint every 4 seconds</string>\n';
+    s = s.replace('</resources>', add + '</resources>');
+    fs.writeFileSync(file, s);
   }
 }
-addThinkingTail();
-process.exit(0);
+addStatusRotate64();
