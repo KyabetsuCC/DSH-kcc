@@ -95,6 +95,22 @@ function repairCompactDrawer() {
 }
 repairCompactDrawer();
 
+// Releasing a companion cleared PetGrip while it was still at liftPx; the pile height then
+// counted that falling pet, grew the stage and pushed the composer up until it landed (or kept
+// it up when it landed on another pet). Only settled stacked pets may raise the dock.
+function repairPetDock() {
+  const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt';
+  if (!fs.existsSync(file)) return console.log('patch_fix155: pet dock repair skipped (no file)');
+  let s = fs.readFileSync(file, 'utf8');
+  const old = '.filter { it != PetGrip.species && shelf.air[it] > 0f && abs(shelf.vy[it]) < 1f }';
+  const fixed = '.filter { it != PetGrip.species && shelf.stack[it] >= 0 && shelf.air[it] > 0f && abs(shelf.vy[it]) < 1f }';
+  if (s.includes(fixed)) return console.log('patch_fix155: pet dock repair already applied');
+  if (!s.includes(old)) return console.log('patch_fix155: pet dock anchor missing');
+  fs.writeFileSync(file, s.replace(old, fixed));
+  console.log('patch_fix155: pet lift no longer grows the composer dock');
+}
+repairPetDock();
+
 if (!fs.existsSync(TARGET_FILE)) {
   done('SKIP patch_fix155: reverted in 0.2.35, and no engine-target.txt (official engine kept)');
 }
