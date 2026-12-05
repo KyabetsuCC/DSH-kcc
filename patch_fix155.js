@@ -101,13 +101,14 @@ fun TailSvg(width: Dp = 14.dp, tint: Color = Dsh.colors.deepDiving) {
         val start = System.nanoTime()
         while (true) {
             withFrameNanos { now ->
-                frame = (((now - start) / 20_000_000L) % paths.size).toInt()
+                val elapsed = (now - start).coerceAtLeast(0L)
+                frame = ((elapsed / 20_000_000L) % paths.size).toInt()
             }
         }
     }
     Canvas(Modifier.size(width, width)) {
         scale(size.width / 320f, size.height / 320f, pivot = Offset.Zero) {
-            drawPath(paths[frame], tint)
+            drawPath(paths[frame.coerceIn(0, paths.lastIndex)], tint)
         }
     }
 }
