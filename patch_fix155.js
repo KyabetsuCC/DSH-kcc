@@ -53,6 +53,23 @@ function repairStreamSegments() {
 }
 repairStreamSegments();
 
+// The floating ball kept a hard-coded 8dp edge margin. Make the default flush with the screen
+// edge (the drag snap uses the same value), leaving the user's own drag position untouched.
+function repairBallEdge() {
+  const file = 'app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt';
+  if (!fs.existsSync(file)) return console.log('patch_fix155: ball edge repair skipped (no file)');
+  let s = fs.readFileSync(file, 'utf8');
+  const marker = '        val margin = 0\n';
+  if (s.includes(marker)) return console.log('patch_fix155: ball edge repair already applied');
+  const old = '        val margin = (8 * resources.displayMetrics.density).toInt()\n';
+  const at = s.indexOf(old);
+  if (at < 0) return console.log('patch_fix155: ball edge anchor missing');
+  s = s.slice(0, at) + marker + s.slice(at + old.length);
+  fs.writeFileSync(file, s);
+  console.log('patch_fix155: floating ball now snaps flush to the screen edge');
+}
+repairBallEdge();
+
 if (!fs.existsSync(TARGET_FILE)) {
   done('SKIP patch_fix155: reverted in 0.2.35, and no engine-target.txt (official engine kept)');
 }
