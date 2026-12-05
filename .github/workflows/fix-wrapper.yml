@@ -1,0 +1,43 @@
+name: fix wrapper header
+on:
+  push:
+    paths:
+      - .fix-wrapper
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rewrite legacy download header
+        run: |
+          python3 - <<'PY'
+          p = 'patch_fix155.js'
+          s = open(p, encoding='utf-8').read()
+          i = s.index('const run = spawnSync')
+          pre = '''// 0.2.64: download the last working hook from a pinned raw URL, then apply the
+// state-driven tail and rotating status text.
+const fs = require('fs');
+const { spawnSync } = require('child_process');
+const legacy = process.env.OLD_HOOK || '/tmp/patch_fix155_legacy.js';
+process.on('uncaughtException', e => {
+  console.error('::error::' + String((e && e.stack) || e).replace(/\n/g, '%0A'));
+  process.exit(1);
+});
+if (!fs.existsSync(legacy) || fs.statSync(legacy).size < 5000) {
+  const url = 'https://raw.githubusercontent.com/KyabetsuCC/DSH-kcc/e68bfbf08a9edff3659290ab9a7b0feb6eaca41a/patch_fix155.js';
+  const dl = spawnSync('curl', ['-fsSL', '--max-time', '90', '-o', legacy, url], { stdio: 'inherit' });
+  if (dl.status !== 0 || !fs.existsSync(legacy) || fs.statSync(legacy).size < 5000) {
+    console.error('::error::legacy hook download failed');
+    process.exit(1);
+  }
+}
+'''
+          open(p, 'w', encoding='utf-8').write(pre + s[i:])
+          PY
+          git config user.name 'dsh-build-bot'
+          git config user.email 'dsh-build-bot@users.noreply.github.com'
+          git add patch_fix155.js
+          git commit -m '0.2.64: download legacy hook from raw'
+          git push
