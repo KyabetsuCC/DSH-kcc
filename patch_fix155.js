@@ -1,11 +1,8 @@
-// 155 — UI build hook. The engine experiment is off (engine-target.txt=off), so this file only
-// carries the native UI repairs; it runs after the official engine is unpacked and before Gradle.
+// 155 — UI build hook. The engine experiment is off (engine-target.txt=off); this runs after the
+// official engine is unpacked and before Gradle, and only carries native UI repairs.
 const fs = require('fs');
-const path = require('path');
 const { spawnSync } = require('child_process');
 
-// patch 91's incremental step cache reused one MutableList while appending blocks, so Compose
-// skipped the live StepGroup and later rows appeared only after reopening or at turn end.
 function repairStreamSegments() {
   const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt';
   if (!fs.existsSync(file)) return console.log('patch_fix155: stream repair skipped (no file)');
@@ -30,7 +27,6 @@ function repairStreamSegments() {
 }
 repairStreamSegments();
 
-// Floating ball: hard-coded 8dp edge margin -> flush.
 function repairBallEdge() {
   const file = 'app/src/main/java/io/github/jackwener/dsh/service/FloatingBallService.kt';
   if (!fs.existsSync(file)) return console.log('patch_fix155: ball edge repair skipped (no file)');
@@ -46,7 +42,6 @@ function repairBallEdge() {
 }
 repairBallEdge();
 
-// Compact drawer: keep the brand/header/New Session/panel fixed; only Sessions uses compact.
 function repairCompactDrawer() {
   const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/SessionDrawer.kt';
   if (!fs.existsSync(file)) return console.log('patch_fix155: compact drawer repair skipped (no file)');
@@ -69,8 +64,6 @@ function repairCompactDrawer() {
 }
 repairCompactDrawer();
 
-// Releasing a pet cleared PetGrip while it was still at liftPx; the pile height then counted the
-// falling pet and pushed the composer up until it landed. Only settled stacked pets may grow it.
 function repairPetDock() {
   const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt';
   if (!fs.existsSync(file)) return console.log('patch_fix155: pet dock repair skipped (no file)');
@@ -84,9 +77,63 @@ function repairPetDock() {
 }
 repairPetDock();
 
-// Official whale-tail clip for the running status. The clip is the status-rotator reference asset;
-// fetch it at build time, keep a 1x1 GIF fallback so a network hiccup cannot break compilation.
-// The source GIF has a white matte, so a color matrix keys near-white pixels out at draw time.
+function writeTailGifView() {
+  const file = 'app/src/main/java/io/github/jackwener/dsh/core/designsystem/TailGifView.kt';
+  const code = `package io.github.jackwener.dsh.core.designsystem
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.drawable.AnimatedImageDrawable
+import android.view.View
+import io.github.jackwener.dsh.R
+
+/** Draws the official tail GIF with its white matte keyed out (64 px working surface). */
+class TailGifView(context: Context) : View(context) {
+    private val size = 64
+    private val frame = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    private val frameCanvas = Canvas(frame)
+    private val pixels = IntArray(size * size)
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val gif = runCatching {
+        AnimatedImageDrawable.createFromResourceStream(
+            context.resources, null, context.resources.openRawResource(R.raw.thinking_tail), "thinking_tail"
+        ) as? AnimatedImageDrawable
+    }.getOrNull()
+
+    init { gif?.start() }
+
+    override fun onDraw(canvas: Canvas) {
+        val d = gif ?: return
+        frame.eraseColor(0)
+        d.setBounds(0, 0, size, size)
+        d.draw(frameCanvas)
+        frame.getPixels(pixels, 0, size, 0, 0, size, size)
+        for (i in pixels.indices) {
+            val v = pixels[i]
+            val r = (v shr 16) and 0xFF
+            val g = (v shr 8) and 0xFF
+            val b = v and 0xFF
+            if (r > 232 && g > 232 && b > 232) pixels[i] = 0
+        }
+        frame.setPixels(pixels, 0, size, 0, 0, size, size)
+        canvas.drawBitmap(frame, null, Rect(0, 0, width, height), paint)
+        postInvalidateOnAnimation()
+    }
+
+    override fun onDetachedFromWindow() {
+        gif?.stop()
+        super.onDetachedFromWindow()
+    }
+}
+`;
+  fs.writeFileSync(file, code);
+  console.log('patch_fix155: transparent tail view written');
+}
+writeTailGifView();
+
 function addThinkingTail() {
   const D = 'app/src/main/java/io/github/jackwener/dsh';
   const raw = 'app/src/main/res/raw';
@@ -134,33 +181,12 @@ function addThinkingTail() {
     if (!s.includes('R.raw.thinking_tail')) {
       const a = 'fun SwimmingWhale(width: Dp = 14.dp, tint: Color = Dsh.colors.deepDiving) {\n';
       if (s.includes(a)) {
-        const block = '    val whaleCtx = androidx.compose.ui.platform.LocalContext.current\n' +
-          '    androidx.compose.runtime.LaunchedEffect(Unit) {\n' +
-          '        io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail =\n' +
-          '            whaleCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).getBoolean("thinking_tail", false)\n' +
-          '    }\n' +
-          '    if (io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail) {\n' +
-          '        val animated = androidx.compose.runtime.remember {\n' +
-          '            runCatching {\n' +
-          '                android.graphics.drawable.AnimatedImageDrawable.createFromResourceStream(\n' +
-          '                    whaleCtx.resources, null, whaleCtx.resources.openRawResource(R.raw.thinking_tail), "thinking_tail"\n' +
-          '                ) as? android.graphics.drawable.AnimatedImageDrawable\n' +
-          '            }.getOrNull()\n' +
-          '        }\n' +
-          '        if (animated != null) {\n' +
-          '            animated.colorFilter = android.graphics.ColorMatrixColorFilter(floatArrayOf(\n' +
-          '                1f, 0f, 0f, 0f, 0f,\n' +
-          '                0f, 1f, 0f, 0f, 0f,\n' +
-          '                0f, 0f, 1f, 0f, 0f,\n' +
-          '                -0.333f, -0.333f, -0.333f, 0f, 255f\n' +
-          '            ))\n' +
-          '            animated.start()\n' +
-          '            androidx.compose.ui.viewinterop.AndroidView(\n' +
-          '                factory = { ctx -> android.widget.ImageView(ctx).apply { setImageDrawable(animated); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER } },\n' +
-          '                modifier = Modifier.size(width, width),\n' +
-          '            )\n' +
-          '            return\n' +
-          '        }\n' +
+        const block = '    if (io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail) {\n' +
+          '        androidx.compose.ui.viewinterop.AndroidView(\n' +
+          '            factory = { ctx -> TailGifView(ctx) },\n' +
+          '            modifier = Modifier.size(width, width),\n' +
+          '        )\n' +
+          '        return\n' +
           '    }\n';
         s = s.replace(a, a + block);
         fs.writeFileSync(brand, s);
