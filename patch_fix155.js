@@ -93,8 +93,9 @@ import java.util.zip.GZIPInputStream
 @Composable
 fun TailSvg(width: Dp = 14.dp, tint: Color = Dsh.colors.deepDiving) {
     val context = LocalContext.current
-    val style = io.github.jackwener.dsh.core.data.UiPrefs.tailStyle
-    val paths = remember(style) { loadTailPaths(context, style) }
+    var motion by remember { mutableIntStateOf(1) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(4000); motion = if (motion >= 4) 1 else motion + 1 } }
+    val paths = remember(motion) { loadTailPaths(context, motion) }
     if (paths.isEmpty()) { Whale(width = width, tint = tint); return }
     var frame by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -193,7 +194,7 @@ function writeTailSvgData() {
     console.log('patch_fix155: tail SVG decode failed: ' + e.message);
   }
 }
-writeTailSvgData();
+if (!fs.existsSync('app/src/main/res/raw/tail_paths.gz') || fs.statSync('app/src/main/res/raw/tail_paths.gz').size < 10000) writeTailSvgData();
 
 function addThinkingTail() {
   const D = 'app/src/main/java/io/github/jackwener/dsh';
@@ -222,7 +223,7 @@ function addThinkingTail() {
           '                tailCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("thinking_tail", on).apply()\n' +
           '            })\n' +
           '        }\n' +
-          '        if (tailOn) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {\n' +
+          '        if (false) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {\n' +
           '            listOf(R.string.tail_official to 1, R.string.tail_wag to 2, R.string.tail_sway to 3, R.string.tail_twist to 4).forEach { pair ->\n' +
           '                val on = io.github.jackwener.dsh.core.data.UiPrefs.tailStyle == pair.second\n' +
           '                Text(stringResource(pair.first), style = DshType.xxs12m, color = if (on) Dsh.colors.business else Dsh.colors.labelSecondary,\n' +
