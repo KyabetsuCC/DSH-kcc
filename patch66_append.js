@@ -32,9 +32,15 @@ if (fs.existsSync(settings)) {
                 rotateCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("status_rotate", on).apply()
             })
         })
+        val petScaleIndex = when {
+            io.github.jackwener.dsh.core.data.UiPrefs.petScale <= 0.6f -> 0
+            io.github.jackwener.dsh.core.data.UiPrefs.petScale <= 0.75f -> 1
+            io.github.jackwener.dsh.core.data.UiPrefs.petScale <= 0.9f -> 2
+            else -> 3
+        }
         SettingsRow(stringResource(R.string.set_pets_size), stringResource(R.string.set_pets_size_desc), stacked = true) {
             Segmented(listOf(stringResource(R.string.pet_size_small), stringResource(R.string.pet_size_medium), stringResource(R.string.pet_size_large), stringResource(R.string.pet_size_max)),
-                when { io.github.jackwener.dsh.core.data.UiPrefs.petScale <= 0.6f -> 0; <= 0.75f -> 1; <= 0.9f -> 2; else -> 3 }, { i ->
+                petScaleIndex, { i ->
                     val v = listOf(0.55f, 0.7f, 0.85f, 1f)[i]
                     io.github.jackwener.dsh.core.data.UiPrefs.petScale = v
                     rotateCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).edit().putFloat("pet_scale", v).apply()
