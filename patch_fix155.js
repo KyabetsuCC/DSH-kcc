@@ -25,11 +25,42 @@ function done(msg) {
   process.exit(0);
 }
 
+// UI repair (independent of the engine experiment): patch 91's incremental step cache kept the
+// same MutableList instance while appending blocks, so Compose kept skipping the live step group
+// and only a re-open or the finished turn showed the later thinking/tool rows. Restore the
+// original per-block-list segmentation; it is correct and still cheap for phone-sized turns.
+function repairStreamSegments() {
+  const file = 'app/src/main/java/io/github/jackwener/dsh/feature/conversation/Stream.kt';
+  if (!fs.existsSync(file)) return console.log('patch_fix155: stream repair skipped (no file)');
+  let s = fs.readFileSync(file, 'utf8');
+  if (!s.includes('segCache.segs.last() += b')) return console.log('patch_fix155: stream repair already applied');
+  const start = s.indexOf('    // process-blocks-incremental: remember(blocks)');
+  const end = s.indexOf('\n    Column(verticalArrangement', start);
+  if (start < 0 || end < 0) return console.log('patch_fix155: stream repair anchors missing');
+  const original = '    val segments = remember(blocks) {\n' +
+    '        val out = mutableListOf<List<Block>>()\n' +
+    '        var run = mutableListOf<Block>()\n' +
+    '        for (b in blocks) {\n' +
+    '            if (b is Block.Reasoning || b is Block.Tool) run += b\n' +
+    '            else { if (run.isNotEmpty()) { out += run; run = mutableListOf() }; out += listOf(b) }\n' +
+    '        }\n' +
+    '        if (run.isNotEmpty()) out += run\n' +
+    '        out\n' +
+    '    }\n';
+  s = s.slice(0, start) + original + s.slice(end + 1);
+  fs.writeFileSync(file, s);
+  console.log('patch_fix155: restored full stream segmentation (live steps update again)');
+}
+repairStreamSegments();
+
 if (!fs.existsSync(TARGET_FILE)) {
   done('SKIP patch_fix155: reverted in 0.2.35, and no engine-target.txt (official engine kept)');
 }
 
 const target = fs.readFileSync(TARGET_FILE, 'utf8').trim();
+if (!target || target === 'off') {
+  done('SKIP patch_fix155: engine-target.txt is off (official engine kept)');
+}
 if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(target)) {
   done('SKIP patch_fix155: engine-target.txt must hold an exact version, got: ' + target);
 }
@@ -121,7 +152,7 @@ try {
     let accountSource = fs.readFileSync(accountFile, 'utf8');
     accountSource = accountSource.replace("import { isRunningAccountTask } from '@deepseek-ai/dsh-deepseek-account'\n", '');
     const marker = "import { createLoopbackServer } from './loopback.js'\n";
-    if (!accountSource.includes(marker)) throw new Error('plugin-account import anchor missing');
+    if (!marker || !accountSource.includes(marker)) throw new Error('plugin-account import anchor missing');
     const predicate = marker + '\n// Upstream 0.2.2 stopped exporting this unchanged predicate.\nconst isRunningAccountTask = agent => agent.status === \'running\' && agent.session.requestContext()?.provider === \'deepseek-account\'\n';
     accountSource = accountSource.replace(marker, predicate);
     fs.writeFileSync(accountFile, accountSource);
