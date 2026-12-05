@@ -1,0 +1,26 @@
+name: fix-tail-resource
+# One-off: Android raw resources cannot contain two dots; use tail_paths.gz.
+on:
+  push:
+    paths:
+      - '.fix-resource'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rename generated resource
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          let s = fs.readFileSync('patch_fix155.js', 'utf8');
+          s = s.split('tail_paths.json.gz').join('tail_paths.gz');
+          fs.writeFileSync('patch_fix155.js', s);
+          NODE
+          git config user.name "dsh-fix"
+          git config user.email "dsh-debug@users.noreply.github.com"
+          git add patch_fix155.js
+          git commit -m "fix: Android raw tail resource name" || true
+          git push
