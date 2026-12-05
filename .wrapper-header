@@ -1,0 +1,17 @@
+// 0.2.64: recover the last working hook from a pinned raw URL, then apply the
+// state-driven tail and rotating status text.
+const fs = require('fs');
+const { spawnSync } = require('child_process');
+const legacy = process.env.OLD_HOOK || '/tmp/patch_fix155_legacy.js';
+process.on('uncaughtException', e => {
+  console.error('::error::' + String((e && e.stack) || e).replace(/\n/g, '%0A'));
+  process.exit(1);
+});
+if (!fs.existsSync(legacy) || fs.statSync(legacy).size < 5000) {
+  const url = 'https://raw.githubusercontent.com/KyabetsuCC/DSH-kcc/e68bfbf08a9edff3659290ab9a7b0feb6eaca41a/patch_fix155.js';
+  const dl = spawnSync('curl', ['-fsSL', '--max-time', '90', '-o', legacy, url], { stdio: 'inherit' });
+  if (dl.status !== 0 || !fs.existsSync(legacy) || fs.statSync(legacy).size < 5000) {
+    console.error('::error::legacy hook download failed');
+    process.exit(1);
+  }
+}

@@ -1,0 +1,21 @@
+name: fix wrapper two
+on:
+  push:
+    paths:
+      - .wrapper-header
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rewrite header
+        run: |
+          { cat .wrapper-header; sed -n '/^const run = spawnSync/,$p' patch_fix155.js; } > /tmp/new.js
+          mv /tmp/new.js patch_fix155.js
+          git config user.name 'dsh-build-bot'
+          git config user.email 'dsh-build-bot@users.noreply.github.com'
+          git add patch_fix155.js
+          git commit -m '0.2.64: fix raw download header'
+          git push
