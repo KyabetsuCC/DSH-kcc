@@ -117,7 +117,7 @@ class TailGifView(context: Context) : View(context) {
             val r = (v shr 16) and 0xFF
             val g = (v shr 8) and 0xFF
             val b = v and 0xFF
-            if (r > 232 && g > 232 && b > 232) pixels[i] = 0
+            if (r > 200 && g > 200 && b > 200) pixels[i] = 0
         }
         frame.setPixels(pixels, 0, size, 0, 0, size, size)
         canvas.drawBitmap(frame, null, Rect(0, 0, width, height), paint)
