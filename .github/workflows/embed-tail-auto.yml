@@ -1,0 +1,72 @@
+name: embed-tail-auto
+# One-off: generate the four vector tail sets into the repo and switch the hook from
+# manual style selection to automatic motion switching.
+on:
+  push:
+    paths:
+      - '.embed-tail'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate tail data and patch hook
+        run: |
+          set -euo pipefail
+          curl -sL -f --retry 4 --max-time 90 -o /tmp/client.js \
+            https://raw.githubusercontent.com/01Virex/dsh-status-rotator/main/lib/client.js
+          mkdir -p app/src/main/res/raw
+          node - <<'NODE'
+          const fs = require('fs'), vm = require('vm'), zlib = require('zlib');
+          const src = fs.readFileSync('/tmp/client.js', 'utf8');
+          const arr = text => JSON.parse(text.replace(/,\s*\]/g, ']'));
+          const grab = name => {
+            const m = src.match(new RegExp('const ' + name + ' = (\\[[\\s\\S]*?\\]);'));
+            if (!m) throw new Error('missing ' + name);
+            return arr(m[1]);
+          };
+          const base = grab('TAIL_OFFICIAL_BASE');
+          const deltas = grab('TAIL_OFFICIAL_DELTAS');
+          const timeline = grab('TAIL_OFFICIAL_TIMELINE');
+          const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+          const shapes = deltas.map(encoded => {
+            const points = [];
+            for (let i = 0; i < encoded.length; i += 2) points.push((base[i] + alphabet.indexOf(encoded[i]) - 32) + ' ' + (base[i + 1] + alphabet.indexOf(encoded[i + 1]) - 32));
+            return 'M ' + points.join(' L ') + ' Z';
+          });
+          const official = timeline.map(i => shapes[i]);
+          const smoothLiteral = src.match(/const TAIL_SMOOTH_DATA = (\{[\s\S]*?\n\t\t\t\});/)[1];
+          const smooth = vm.runInNewContext('(' + smoothLiteral + ')');
+          const decode = ({ frames, points, chunks }) => {
+            const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+            const data = chunks.join('');
+            let off = 0, zeros = 0;
+            const ru = () => { let v = 0, sh = 0, d; do { d = a.indexOf(data[off++]); v += (d & 31) * 2 ** sh; sh += 5; } while (d & 32); return v; };
+            const rd = () => { if (zeros) { zeros--; return 0; } let v = ru(); if (!v) { zeros = ru() - 1; return 0; } v--; return v & 1 ? -(v + 1) / 2 : v / 2; };
+            return Array.from({ length: frames }, () => points.map(count => {
+              let x = 0, y = 0, dx = 0, dy = 0; const pts = [];
+              for (let i = 0; i < count; i++) { dx += rd(); dy += rd(); x += dx; y += dy; if (i % 4 === 0) pts.push((x / 1000) + ' ' + (y / 1000)); }
+              return 'M ' + pts.join(' L ') + ' Z';
+            }).join(' '));
+          };
+          const data = { official, wag: decode(smooth.wag), sway: decode(smooth.sway), twist: decode(smooth.twist) };
+          fs.writeFileSync('app/src/main/res/raw/tail_paths.gz', zlib.gzipSync(JSON.stringify(data), { level: 9 }));
+          let h = fs.readFileSync('patch_fix155.js', 'utf8');
+          h = h.replace(
+            'val style = io.github.jackwener.dsh.core.data.UiPrefs.tailStyle\n    val paths = remember(style) { loadTailPaths(context, style) }',
+            'var motion by remember { mutableIntStateOf(1) }\n    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(4000); motion = if (motion >= 4) 1 else motion + 1 } }\n    val paths = remember(motion) { loadTailPaths(context, motion) }'
+          );
+          h = h.split('if (tailOn) Row(').join('if (false) Row(');
+          h = h.replace(
+            'writeTailSvgData();',
+            "if (!fs.existsSync('app/src/main/res/raw/tail_paths.gz') || fs.statSync('app/src/main/res/raw/tail_paths.gz').size < 10000) writeTailSvgData();"
+          );
+          fs.writeFileSync('patch_fix155.js', h);
+          NODE
+          git config user.name "dsh-tail"
+          git config user.email "dsh-debug@users.noreply.github.com"
+          git add app/src/main/res/raw/tail_paths.gz patch_fix155.js
+          git commit -m "tail: embed four motions and auto-switch" || true
+          git push
