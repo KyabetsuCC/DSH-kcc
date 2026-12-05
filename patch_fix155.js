@@ -86,6 +86,7 @@ repairPetDock();
 
 // Official whale-tail clip for the running status. The clip is the status-rotator reference asset;
 // fetch it at build time, keep a 1x1 GIF fallback so a network hiccup cannot break compilation.
+// The source GIF has a white matte, so a color matrix keys near-white pixels out at draw time.
 function addThinkingTail() {
   const D = 'app/src/main/java/io/github/jackwener/dsh';
   const raw = 'app/src/main/res/raw';
@@ -147,6 +148,12 @@ function addThinkingTail() {
           '            }.getOrNull()\n' +
           '        }\n' +
           '        if (animated != null) {\n' +
+          '            animated.colorFilter = android.graphics.ColorMatrixColorFilter(floatArrayOf(\n' +
+          '                1f, 0f, 0f, 0f, 0f,\n' +
+          '                0f, 1f, 0f, 0f, 0f,\n' +
+          '                0f, 0f, 1f, 0f, 0f,\n' +
+          '                -0.333f, -0.333f, -0.333f, 0f, 255f\n' +
+          '            ))\n' +
           '            animated.start()\n' +
           '            androidx.compose.ui.viewinterop.AndroidView(\n' +
           '                factory = { ctx -> android.widget.ImageView(ctx).apply { setImageDrawable(animated); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER } },\n' +
