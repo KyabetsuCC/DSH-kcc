@@ -100,8 +100,8 @@ function addThinkingTail() {
   if (fs.existsSync(prefFile)) {
     let s = fs.readFileSync(prefFile, 'utf8');
     if (!s.includes('var thinkingTail')) {
-      const a = '    var immersive by mutableStateOf(false)\n}';
-      if (s.includes(a)) s = s.replace(a, '    var immersive by mutableStateOf(false)\n\n    /** Running status uses the official whale-tail clip instead of the vector whale. */\n    var thinkingTail by mutableStateOf(false)\n}');
+      const a = '    var immersive by mutableStateOf(false)';
+      if (s.includes(a)) s = s.replace(a, '    var immersive by mutableStateOf(false)\n\n    /** Running status uses the official whale-tail clip instead of the vector whale. */\n    var thinkingTail by mutableStateOf(false)');
       fs.writeFileSync(prefFile, s);
     }
   }
@@ -139,17 +139,17 @@ function addThinkingTail() {
           '            whaleCtx.getSharedPreferences("dsh-ui", android.content.Context.MODE_PRIVATE).getBoolean("thinking_tail", false)\n' +
           '    }\n' +
           '    if (io.github.jackwener.dsh.core.data.UiPrefs.thinkingTail) {\n' +
-          '        val drawable = androidx.compose.runtime.remember {\n' +
+          '        val animated = androidx.compose.runtime.remember {\n' +
           '            runCatching {\n' +
           '                android.graphics.drawable.AnimatedImageDrawable.createFromResourceStream(\n' +
           '                    whaleCtx.resources, null, whaleCtx.resources.openRawResource(R.raw.thinking_tail), "thinking_tail"\n' +
-          '                )\n' +
+          '                ) as? android.graphics.drawable.AnimatedImageDrawable\n' +
           '            }.getOrNull()\n' +
           '        }\n' +
-          '        if (drawable != null) {\n' +
-          '            drawable.start()\n' +
+          '        if (animated != null) {\n' +
+          '            animated.start()\n' +
           '            androidx.compose.ui.viewinterop.AndroidView(\n' +
-          '                factory = { ctx -> android.widget.ImageView(ctx).apply { setImageDrawable(drawable); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER } },\n' +
+          '                factory = { ctx -> android.widget.ImageView(ctx).apply { setImageDrawable(animated); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER } },\n' +
           '                modifier = Modifier.size(width, width),\n' +
           '            )\n' +
           '            return\n' +
