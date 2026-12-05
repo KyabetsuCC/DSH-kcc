@@ -159,7 +159,7 @@ function writeTailSvgData() {
         points.push((base[i] + alphabet.indexOf(encoded[i]) - 32) + ' ' +
                     (base[i + 1] + alphabet.indexOf(encoded[i + 1]) - 32));
       }
-      return 'M' + points.join(' L') + ' Z';
+      return 'M ' + points.join(' L ') + ' Z';
     });
     const paths = timeline.map(i => shapes[i]);
     fs.writeFileSync(out, JSON.stringify(paths));
