@@ -1,12 +1,13 @@
-// 0.2.64 wrapper. The 0.2.63 hook is fetched from the pinned commit and run as a child,
+// 0.2.64 wrapper. The 0.2.63 hook is recovered from git history and run as a child,
 // then this file applies the state-driven tail and the rotating status text.
 const fs = require('fs');
 const { spawnSync } = require('child_process');
 const legacy = process.env.OLD_HOOK || '/tmp/patch_fix155_legacy.js';
 if (!fs.existsSync(legacy) || fs.statSync(legacy).size < 5000) {
-  const url = 'https://raw.githubusercontent.com/KyabetsuCC/DSH-kcc/bf83bfe53787302b99b353bcd1f45fdb35ec5ef2/patch_fix155.js';
-  const r = spawnSync('curl', ['-sSL', '--retry', '3', '--max-time', '60', '-o', legacy, url], { stdio: 'inherit' });
-  if (r.status !== 0) { console.log('patch_fix155: legacy hook download failed'); process.exit(1); }
+  spawnSync('git', ['fetch', '--unshallow', 'origin'], { stdio: 'inherit' });
+  const r = spawnSync('git', ['show', 'bf83bfe53787302b99b353bcd1f45fdb35ec5ef2:patch_fix155.js'], { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+  if (r.status !== 0 || !r.stdout) { console.log('patch_fix155: legacy hook unavailable'); process.exit(1); }
+  fs.writeFileSync(legacy, r.stdout);
 }
 const run = spawnSync(process.execPath, [legacy], { cwd: process.cwd(), stdio: 'inherit' });
 if (run.status !== 0) process.exit(run.status);
