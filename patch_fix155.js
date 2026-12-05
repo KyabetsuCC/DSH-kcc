@@ -165,7 +165,7 @@ function decodeSmooth({ frames, points, chunks }) {
 function writeTailSvgData() {
   const raw = 'app/src/main/res/raw';
   fs.mkdirSync(raw, { recursive: true });
-  const out = raw + '/tail_paths.json.gz';
+  const out = raw + '/tail_paths.gz';
   fs.writeFileSync(out, zlib.gzipSync(JSON.stringify({ official: [] })));
   const tmp = 'tail-client.js';
   const url = 'https://raw.githubusercontent.com/01Virex/dsh-status-rotator/main/lib/client.js';
