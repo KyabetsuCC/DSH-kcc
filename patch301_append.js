@@ -49,7 +49,7 @@ edit('app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.
   const lineStart = s.lastIndexOf(NL, idx) + 1;
   const lineEnd = s.indexOf(NL, idx);
   const call = s.slice(lineStart, lineEnd).trim();
-  s = s.slice(0, lineStart) + '        Box(Modifier.fillMaxSize()) {' + NL + '            ' + call + NL + '            if (drawer.isOpen) {' + NL + '                Box(Modifier.fillMaxSize().background(c.scrim).clickable { scope.launch { drawer.close() } })' + NL + '            }' + NL + '        }' + s.slice(lineEnd);
+  s = s.slice(0, lineStart) + '        Box(Modifier.fillMaxSize()) {' + NL + '            ' + call + NL + '            if (drawer.isOpen || drawer.targetValue == DrawerValue.Open) {' + NL + '                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { scope.launch { drawer.close() } })' + NL + '            }' + NL + '        }' + s.slice(lineEnd);
   if (!s.includes('import androidx.compose.foundation.clickable')) {
     s = s.replace('import androidx.compose.foundation.background', 'import androidx.compose.foundation.background\nimport androidx.compose.foundation.clickable');
   }
@@ -58,4 +58,4 @@ edit('app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.
   }
   return s;
 });
-console.log('0.3.01 patches applied');
+console.log('0.3.02 patches applied');
