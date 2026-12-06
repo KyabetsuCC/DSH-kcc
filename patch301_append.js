@@ -43,9 +43,13 @@ edit('app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.
   const anchor = '        scrimColor = c.scrim,';
   if (!s.includes(anchor)) throw new Error('scrim anchor missing');
   s = s.replace(anchor, '        scrimColor = Color.Transparent,');
-  const content = `    ) {\n        ConversationPane(vm, onMenu = { scope.launch { drawer.open() } }, onSettings = onSettings, onAutomation = onAutomation)\n    }`;
-  if (!s.includes(content)) throw new Error('content anchor missing');
-  s = s.replace(content, `    ) {\n        Box(Modifier.fillMaxSize()) {\n            ConversationPane(vm, onMenu = { scope.launch { drawer.open() } }, onSettings = onSettings, onAutomation = onAutomation)\n            if (drawer.currentValue == DrawerValue.Open || drawer.targetValue == DrawerValue.Open) {\n                Box(Modifier.fillMaxSize().background(c.scrim).clickable { scope.launch { drawer.close() } })\n            }\n        }\n    }`);
+  const idx = s.indexOf('ConversationPane(vm,');
+  if (idx < 0) throw new Error('pane call missing');
+  const NL = String.fromCharCode(10);
+  const lineStart = s.lastIndexOf(NL, idx) + 1;
+  const lineEnd = s.indexOf(NL, idx);
+  const call = s.slice(lineStart, lineEnd).trim();
+  s = s.slice(0, lineStart) + '        Box(Modifier.fillMaxSize()) {' + NL + '            ' + call + NL + '            if (drawer.isOpen) {' + NL + '                Box(Modifier.fillMaxSize().background(c.scrim).clickable { scope.launch { drawer.close() } })' + NL + '            }' + NL + '        }' + s.slice(lineEnd);
   if (!s.includes('import androidx.compose.foundation.clickable')) {
     s = s.replace('import androidx.compose.foundation.background', 'import androidx.compose.foundation.background\nimport androidx.compose.foundation.clickable');
   }
