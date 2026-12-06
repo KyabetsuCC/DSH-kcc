@@ -5,7 +5,7 @@ let p = fs.readFileSync(F, 'utf8');
 // 1) per-stroll speed, 5..29 dp/s like the standalone Pets app
 p = p.replace('val vy = FloatArray(4)', 'val vy = FloatArray(4)\n    val speed = FloatArray(4)');
 p = p.replace('shelf.left[i] = 12f\n            }\n            roll < if (work) 0.78f else 0.91f',
-  'shelf.speed[i] = with(density) { (5f + Random.nextFloat() * 24f).toPx() }\n                // An occasional happy hop: leave the ground, then let gravity bring it down.\n                if (Random.nextFloat() < 0.18f) {\n                    shelf.air[i] = petHeightPx * (0.55f + Random.nextFloat() * 0.45f)\n                    shelf.vy[i] = 0f\n                }\n                shelf.left[i] = 12f\n            }\n            roll < if (work) 0.78f else 0.91f');
+  'shelf.speed[i] = with(density) { (5f + Random.nextFloat() * 24f).dp.toPx() }\n                // An occasional happy hop: leave the ground, then let gravity bring it down.\n                if (Random.nextFloat() < 0.18f) {\n                    shelf.air[i] = petHeightPx * (0.55f + Random.nextFloat() * 0.45f)\n                    shelf.vy[i] = 0f\n                }\n                shelf.left[i] = 12f\n            }\n            roll < if (work) 0.78f else 0.91f');
 
 // use the per-stroll speed
 p = p.replace('val step = walkPx * dt', 'val step = (if (shelf.speed[i] > 0f) shelf.speed[i] else walkPx) * dt');
