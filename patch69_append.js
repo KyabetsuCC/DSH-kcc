@@ -1,4 +1,4 @@
-// 0.2.71: keep the dock height fixed, arrange once, and scale collision volume.
+// 0.2.72: fixed dock, one-time arrangement, scaled volume, restore pet size.
 const fs = require('fs');
 const BASE = process.env.BASE || 'app/src/main/java/io/github/jackwener/dsh/feature/';
 const read = f => fs.readFileSync(f, 'utf8');
@@ -15,6 +15,10 @@ if (fs.existsSync(pf)) {
     const m = p.match(/val petHeightPx = with\(density\) \{ (?:PET_HEIGHT|petHeight)\.toPx\(\) \}/);
     if (m) p = p.replace(m[0], m[0] + '\n    val visualHeightPx = petHeightPx * petScale');
   }
+  // Restore the pet size after a process restart (same dsh-ui prefs).
+  p = p.replace(
+    '        for (i in fr.indices) fr[i] = p.getFloat(X + i, -1f)',
+    '        for (i in fr.indices) fr[i] = p.getFloat(X + i, -1f)\n        io.github.jackwener.dsh.core.data.UiPrefs.petScale = p.getFloat("pet_scale", io.github.jackwener.dsh.core.data.UiPrefs.petScale).coerceIn(0.55f, 1f)');
   // Floor-level companions must never be treated as a stack. Only inside floorFor.
   const fi = p.indexOf('fun floorFor');
   const si = p.indexOf('fun stackOf', fi);
@@ -80,4 +84,4 @@ if (fs.existsSync(pf)) {
     console.log('WARN arrange anchor not found');
   }
 }
-console.log('0.2.71 append done');
+console.log('0.2.72 append done');
