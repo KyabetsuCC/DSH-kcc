@@ -1,0 +1,22 @@
+name: dump-pets
+on: workflow_dispatch
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: prepare
+        run: cp uiprefs.kt app/src/main/java/io/github/jackwener/dsh/core/data/UiPrefs.kt
+      - name: patch
+        run: node patch_fix155.js
+      - name: show
+        run: |
+          F=app/src/main/java/io/github/jackwener/dsh/feature/conversation/Pets.kt
+          echo ===== heights =====
+          grep -n -A3 -B3 -E 'val petHeight|val petHeightPx|val visualHeightPx|val bandPx|val bandDp' "$F"
+          echo ===== layers =====
+          grep -n -A2 -B2 -E 'graphicsLayer|PetOne\(' "$F" | head -160
+          echo ===== canvas =====
+          grep -n -A8 -B4 'Canvas(' "$F" | head -220
