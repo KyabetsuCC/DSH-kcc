@@ -33,9 +33,9 @@ edit('app/src/main/java/io/github/jackwener/dsh/feature/conversation/Conversatio
   const anchor = '        store.setViewing(this, id)';
   if (!s.includes(anchor)) throw new Error('init anchor missing');
   s = s.replace(anchor, '        store.warmEngine()\n' + anchor);
-  const stopAnchor = '    fun stop() = viewModelScope.launch { store.stop() }';
-  if (!s.includes(stopAnchor)) throw new Error('stop call missing');
-  return s.replace(stopAnchor, '    fun stop() = viewModelScope.launch { store.stopSession(sessionId.value) }');
+  const stopRe = /fun stop\(\)\s*=\s*viewModelScope\.launch\s*\{\s*store\.stop\(\)\s*\}/;
+  if (!stopRe.test(s)) throw new Error('stop call missing');
+  return s.replace(stopRe, 'fun stop() = viewModelScope.launch { store.stopSession(sessionId.value) }');
 });
 
 edit('app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt', s => {
