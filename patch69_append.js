@@ -1,4 +1,4 @@
-// 0.2.72: fixed dock, one-time arrangement, scaled volume, restore pet size.
+// 0.2.73: fixed dock, one-time arrangement, scaled volume, restore size, new icon.
 const fs = require('fs');
 const BASE = process.env.BASE || 'app/src/main/java/io/github/jackwener/dsh/feature/';
 const read = f => fs.readFileSync(f, 'utf8');
@@ -84,4 +84,20 @@ if (fs.existsSync(pf)) {
     console.log('WARN arrange anchor not found');
   }
 }
-console.log('0.2.72 append done');
+
+// 0.2.73: keep the new app icon across builds (0.2.65 changed it only once).
+const icon = 'app_icon.b64';
+if (fs.existsSync(icon)) {
+  const dir = 'app/src/main/res/drawable-nodpi';
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(dir + '/app_icon.png', Buffer.from(fs.readFileSync(icon, 'utf8').trim(), 'base64'));
+  const mf = 'app/src/main/AndroidManifest.xml';
+  if (fs.existsSync(mf)) {
+    let m = read(mf);
+    m = m.replace(/android:icon="@mipmap\/ic_launcher"/g, 'android:icon="@drawable/app_icon"')
+         .replace(/android:roundIcon="@mipmap\/ic_launcher"/g, 'android:roundIcon="@drawable/app_icon"');
+    write(mf, m);
+    console.log('app icon manifest=', m.includes('@drawable/app_icon'));
+  }
+}
+console.log('0.2.73 append done');
