@@ -1,4 +1,4 @@
-// 0.2.69: keep the dock height fixed (no composer jump) and arrange only once.
+// 0.2.71: keep the dock height fixed, arrange once, and scale collision volume.
 const fs = require('fs');
 const BASE = process.env.BASE || 'app/src/main/java/io/github/jackwener/dsh/feature/';
 const read = f => fs.readFileSync(f, 'utf8');
@@ -7,22 +7,38 @@ const write = (f, s) => fs.writeFileSync(f, s);
 const pf = BASE + 'conversation/Pets.kt';
 if (fs.existsSync(pf)) {
   let p = read(pf);
+  if (!p.includes('val petScale')) {
+    p = p.replace('val petWidthPx = with(density) { petWidth.toPx() }',
+      'val petWidthPx = with(density) { petWidth.toPx() }\n    val petScale = io.github.jackwener.dsh.core.data.UiPrefs.petScale.coerceIn(0.55f, 1f)\n    val visualWidthPx = petWidthPx * petScale');
+  }
   if (!p.includes('val visualHeightPx')) {
     const m = p.match(/val petHeightPx = with\(density\) \{ (?:PET_HEIGHT|petHeight)\.toPx\(\) \}/);
-    if (m) p = p.replace(m[0], m[0] + '\n    val visualHeightPx = petHeightPx * io.github.jackwener.dsh.core.data.UiPrefs.petScale.coerceIn(0.55f, 1f)');
+    if (m) p = p.replace(m[0], m[0] + '\n    val visualHeightPx = petHeightPx * petScale');
   }
-  // Floor-level companions must never be treated as a stack. Only inside floorFor:
-  // a later collision check has no 'cur' variable.
+  // Floor-level companions must never be treated as a stack. Only inside floorFor.
   const fi = p.indexOf('fun floorFor');
   const si = p.indexOf('fun stackOf', fi);
   if (fi >= 0 && si > fi) {
     const body = p.slice(fi, si)
       .replace(
         'if (o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.55f) {',
-        'if (cur > 0.5f && o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.55f) {')
-      .replace(/petHeightPx/g, 'visualHeightPx');
+        'if (cur > 0.5f && o != i && abs(shelf.x[o] - shelf.x[i]) < visualWidthPx * 0.55f) {')
+      .replace(/petHeightPx/g, 'visualHeightPx')
+      .replace(/petWidthPx/g, 'visualWidthPx');
     p = p.slice(0, fi) + body + p.slice(si);
   }
+  // Stack hit tests must use the drawn body, not the full layout box.
+  const st = p.indexOf('fun stackOf', fi + 1);
+  const pl = p.indexOf('fun plan', st);
+  if (st >= 0 && pl > st) {
+    const body = p.slice(st, pl)
+      .replace(/petHeightPx/g, 'visualHeightPx')
+      .replace(/petWidthPx/g, 'visualWidthPx');
+    p = p.slice(0, st) + body + p.slice(pl);
+  }
+  p = p.replace('.pointerInput(shown, roomPx, petWidthPx)', '.pointerInput(shown, roomPx, visualWidthPx)');
+  p = p.replace('if (down.position.x < shelf.x[i] || down.position.x > shelf.x[i] + petWidthPx) return@forEach',
+    'val vx = shelf.x[i] + (petWidthPx - visualWidthPx) / 2\n                            if (down.position.x < vx || down.position.x > vx + visualWidthPx) return@forEach');
   // Remove the every-frame forced snap added in 0.2.68.
   const startM = p.match(/\/\/ 0\.2\.6[89]: fixed two-column stacks/);
   const start = startM ? startM.index - 20 : -1;
@@ -64,4 +80,4 @@ if (fs.existsSync(pf)) {
     console.log('WARN arrange anchor not found');
   }
 }
-console.log('0.2.69 append done');
+console.log('0.2.71 append done');
