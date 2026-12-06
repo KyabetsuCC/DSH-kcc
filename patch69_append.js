@@ -1,0 +1,58 @@
+// 0.2.69: keep the dock height fixed (no composer jump) and arrange only once.
+const fs = require('fs');
+const BASE = process.env.BASE || 'app/src/main/java/io/github/jackwener/dsh/feature/';
+const read = f => fs.readFileSync(f, 'utf8');
+const write = (f, s) => fs.writeFileSync(f, s);
+
+const pf = BASE + 'conversation/Pets.kt';
+if (fs.existsSync(pf)) {
+  let p = read(pf);
+  if (!p.includes('val visualHeightPx')) {
+    p = p.replace('val petHeightPx = with(density) { petHeight.toPx() }',
+      'val petHeightPx = with(density) { petHeight.toPx() }\n    val visualHeightPx = petHeightPx * io.github.jackwener.dsh.core.data.UiPrefs.petScale.coerceIn(0.55f, 1f)');
+  }
+  // Floor-level companions must never be treated as a stack.
+  p = p.replace(/if \(o != i && abs\(shelf\.x\[o\] - shelf\.x\[i\]\) < petWidthPx \* 0\.55f\) \{/g,
+    'if (cur > 0.5f && o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.55f) {');
+  // Remove the every-frame forced snap added in 0.2.68.
+  const startM = p.match(/\/\/ 0\.2\.6[89]: fixed two-column stacks/);
+  const start = startM ? startM.index - 20 : -1;
+  if (start >= 0) {
+    const endMarker = '                    if (PetGrip.species == i) {';
+    const end = p.indexOf(endMarker, start);
+    if (end > start) p = p.slice(0, start) + p.slice(end);
+  }
+  // Fixed dock height: a pile may draw above, but the composer never moves.
+  p = p.replace('val bandPx = petHeightPx + pilePx', 'val bandPx = petHeightPx');
+  // Arrange 3/4 pets once, not every frame.
+  const anchor = `            shelf.phase[i] = Random.nextFloat() * 3f
+        }
+    }`;
+  const add = `            shelf.phase[i] = Random.nextFloat() * 3f
+        }
+        // 0.2.69: arrange the 3rd/4th companions once; later drags stay where dropped.
+        if (n >= 3) {
+            val a = shown[0]; val b = shown[2]
+            shelf.x[b] = shelf.x[a]
+            shelf.air[b] = visualHeightPx
+            shelf.stack[b] = a
+        }
+        if (n >= 4) {
+            val a = shown[1]; val b = shown[3]
+            shelf.x[b] = shelf.x[a]
+            shelf.air[b] = visualHeightPx
+            shelf.stack[b] = a
+        }
+    }`;
+  if (p.includes('// 0.2.69: arrange the 3rd')) {
+    write(pf, p);
+  } else if (p.includes(anchor)) {
+    p = p.replace(anchor, add);
+    write(pf, p);
+    console.log('fixed dock and one-time arrangement');
+  } else {
+    write(pf, p);
+    console.log('WARN arrange anchor not found');
+  }
+}
+console.log('0.2.69 append done');
