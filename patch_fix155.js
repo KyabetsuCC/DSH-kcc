@@ -1,11 +1,9 @@
+#!/usr/bin/env node
 const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const cwd = process.cwd();
-const OLD = 'https://raw.githubusercontent.com/KyabetsuCC/DSH-kcc/vkcc-0.2.73/patch_fix155.js';
-const tmp = path.join(require('os').tmpdir(), 'old273d.js');
-if (!fs.existsSync(tmp)) execFileSync('curl', ['-fsSL','--retry','3','--max-time','90',OLD,'-o',tmp], {stdio:'inherit'});
-execFileSync(process.execPath,[tmp],{stdio:'inherit',cwd});
-execFileSync(process.execPath,[path.join(cwd,'patch74_append.js')],{stdio:'inherit',cwd});
-execFileSync(process.execPath,[path.join(cwd,'patch77_append.js')],{stdio:'inherit',cwd});
-execFileSync(process.execPath,[path.join(cwd,'patch79_append.js')],{stdio:'inherit',cwd});
+const fs = require('fs'); const path = require('path'); const os = require('os');
+const tmp = path.join(os.tmpdir(), 'old273b.js');
+if (!fs.existsSync(tmp)) execFileSync('curl', ['-fsSL','--retry','3','--max-time','120','https://raw.githubusercontent.com/KyabetsuCC/DSH-kcc/vkcc-0.2.73/patch_fix155.js','-o',tmp], {stdio:'inherit'});
+execFileSync(process.execPath, [tmp], {stdio:'inherit'});
+for (const f of ['patch74_append.js','patch77_append.js','patch79_append.js','patch80_append.js']) {
+  execFileSync(process.execPath, [path.join(__dirname,f)], {stdio:'inherit'});
+}
