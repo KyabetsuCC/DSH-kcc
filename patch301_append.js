@@ -33,8 +33,8 @@ edit('app/src/main/java/io/github/jackwener/dsh/feature/conversation/Conversatio
   const anchor = '        store.setViewing(this, id)';
   if (!s.includes(anchor)) throw new Error('init anchor missing');
   s = s.replace(anchor, '        store.warmEngine()\n' + anchor);
-  s = s.split('store.stop()').join('store.stopSession(sessionId.value)');
-  if (!s.includes('stopSession')) throw new Error('stop call missing');
+  s = s.split('store.stop(').join('store.stopSession(');
+  if (!s.includes('store.stopSession(')) throw new Error('stop call missing');
   return s;
 });
 
