@@ -52,7 +52,8 @@ p = p.replace(marker,
 
 // Landing: squash, then a damped bounce instead of a dead stop.
 p = p.replace('if (shelf.air[i] <= floor) {\n                                shelf.air[i] = floor\n                                if (shelf.vy[i] > gravity * 0.10f) shelf.squash[i] = 1f\n                                shelf.vy[i] = 0f\n                                shelf.x[i] = settleFor(shelf.x[i])\n                            }',
-  'if (shelf.air[i] <= floor) {\n                                shelf.air[i] = floor\n                                if (shelf.vy[i] > with(density) { 40.dp.toPx() }) {\n                                    shelf.squash[i] = 1f\n                                    shelf.vy[i] = -shelf.vy[i] * 0.34f\n                                } else {\n                                    shelf.vy[i] = 0f\n                                }\n                                shelf.x[i] = settleFor(shelf.x[i])\n                            }');
+  'if (shelf.air[i] <= floor) {\n                                shelf.air[i] = floor\n                                if (shelf.vy[i] > with(density) { 40.dp.toPx() }) {\n                                    shelf.squash[i] = 1f\n                                    shelf.vy[i] = -shelf.vy[i] * 0.34f
+                                    shelf.air[i] = floor + 0.5f\n                                } else {\n                                    shelf.vy[i] = 0f\n                                }\n                                shelf.x[i] = settleFor(shelf.x[i])\n                            }');
 
 fs.writeFileSync(P, p);
 console.log('0.2.94 applied: no size, real jump, damped bounce');
