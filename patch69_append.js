@@ -8,12 +8,21 @@ const pf = BASE + 'conversation/Pets.kt';
 if (fs.existsSync(pf)) {
   let p = read(pf);
   if (!p.includes('val visualHeightPx')) {
-    p = p.replace('val petHeightPx = with(density) { petHeight.toPx() }',
-      'val petHeightPx = with(density) { petHeight.toPx() }\n    val visualHeightPx = petHeightPx * io.github.jackwener.dsh.core.data.UiPrefs.petScale.coerceIn(0.55f, 1f)');
+    const m = p.match(/val petHeightPx = with\(density\) \{ (?:PET_HEIGHT|petHeight)\.toPx\(\) \}/);
+    if (m) p = p.replace(m[0], m[0] + '\n    val visualHeightPx = petHeightPx * io.github.jackwener.dsh.core.data.UiPrefs.petScale.coerceIn(0.55f, 1f)');
   }
-  // Floor-level companions must never be treated as a stack.
-  p = p.replace(/if \(o != i && abs\(shelf\.x\[o\] - shelf\.x\[i\]\) < petWidthPx \* 0\.55f\) \{/g,
-    'if (cur > 0.5f && o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.55f) {');
+  // Floor-level companions must never be treated as a stack. Only inside floorFor:
+  // a later collision check has no 'cur' variable.
+  const fi = p.indexOf('fun floorFor');
+  const si = p.indexOf('fun stackOf', fi);
+  if (fi >= 0 && si > fi) {
+    const body = p.slice(fi, si)
+      .replace(
+        'if (o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.55f) {',
+        'if (cur > 0.5f && o != i && abs(shelf.x[o] - shelf.x[i]) < petWidthPx * 0.55f) {')
+      .replace(/petHeightPx/g, 'visualHeightPx');
+    p = p.slice(0, fi) + body + p.slice(si);
+  }
   // Remove the every-frame forced snap added in 0.2.68.
   const startM = p.match(/\/\/ 0\.2\.6[89]: fixed two-column stacks/);
   const start = startM ? startM.index - 20 : -1;
