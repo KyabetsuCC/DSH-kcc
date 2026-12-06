@@ -20,5 +20,9 @@ p = p.replace('shelf.x[who] = (shelf.x[who] + (change.position.x - last.x)).coer
 p = p.replace('if (PetGrip.species == i) {\n                        shelf.air[i] = liftPx\n                        shelf.vy[i] = 0f\n                    } else {',
   'if (PetGrip.species == i) {\n                        shelf.air[i] = shelf.air[i].coerceIn(0f, liftPx * 2.2f)\n                        shelf.vy[i] = 0f\n                    } else {');
 
+// 4) jumps must not push the composer up; only real stacks grow the dock band
+p = p.replace('val pilePx = shown\n        .filter { it != PetGrip.species && shelf.air[it] > 0f && abs(shelf.vy[it]) < 1f }',
+  'val pilePx = shown\n        .filter { it != PetGrip.species && shelf.stack[it] >= 0 }');
+
 fs.writeFileSync(F, p);
-console.log('0.2.88 applied');
+console.log('0.2.91 applied');
