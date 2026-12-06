@@ -18,10 +18,10 @@ edit('app/src/main/java/io/github/jackwener/dsh/core/engine/EngineManager.kt', s
 });
 
 edit('app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt', s => {
-  const anchor = /    suspend fun stop\(\) = stopEngine\(\)/;
-  if (!anchor.test(s)) throw new Error('stop anchor missing');
-  const repl = `    /** UI entry: start the engine before the first prompt. */\n    fun warmEngine() { engine.warmStart() }\n\n    /** Stops one session (engine stays up) or, with null, every run (restart/doctor path). */\n    suspend fun stop(sessionId: String? = null) {\n        if (sessionId == null) { stopEngine(); return }\n        val live = flowOf(sessionId).value\n        if (!live.running) return\n        val sdk = engine.sdkIfReady()\n        if (sdk == null) { endStopped(sessionId); return }\n        runCatching {\n            withTimeout(10_000) { sdk.request("session/cancel", buildJsonObject { put("sessionId", sessionId) }) }\n        }.onFailure { e ->\n            android.util.Log.w(TAG, "session cancel failed", e)\n            endStopped(sessionId)\n        }\n    }\n\n    /** Local cleanup only; the engine is untouched. */\n    private suspend fun endStopped(sessionId: String) {\n        dao.setRunning(sessionId, false)\n        autoContinued.remove(sessionId)\n        appendLocal(sessionId, "app/stopped", JsonObject(emptyMap()))\n        mutate(sessionId) { it.idle() }\n    }`;
-  return s.replace(anchor, repl);
+  const anchor = '    private suspend fun stopEngine() {';
+  if (!s.includes(anchor)) throw new Error('stopEngine anchor missing');
+  const block = `    /** UI entry: start the engine before the first prompt. */\n    fun warmEngine() { engine.warmStart() }\n\n    /** Stops one session only; the engine and other sessions keep running. */\n    suspend fun stopSession(sessionId: String) {\n        val live = flowOf(sessionId).value\n        if (!live.running) return\n        val sdk = engine.sdkIfReady()\n        if (sdk == null) { endStopped(sessionId); return }\n        runCatching {\n            withTimeout(10_000) { sdk.request("session/cancel", buildJsonObject { put("sessionId", sessionId) }) }\n        }.onFailure { e ->\n            android.util.Log.w(TAG, "session cancel failed", e)\n            endStopped(sessionId)\n        }\n    }\n\n    /** Local cleanup only; the engine is untouched. */\n    private suspend fun endStopped(sessionId: String) {\n        dao.setRunning(sessionId, false)\n        autoContinued.remove(sessionId)\n        appendLocal(sessionId, "app/stopped", JsonObject(emptyMap()))\n        mutate(sessionId) { it.idle() }\n    }\n\n`;
+  return s.replace(anchor, block + anchor);
 });
 
 edit('app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt', s => {
@@ -35,7 +35,7 @@ edit('app/src/main/java/io/github/jackwener/dsh/feature/conversation/Conversatio
   s = s.replace(anchor, '        store.warmEngine()\n' + anchor);
   const stopAnchor = '    fun stop() = viewModelScope.launch { store.stop() }';
   if (!s.includes(stopAnchor)) throw new Error('stop call missing');
-  return s.replace(stopAnchor, '    fun stop() = viewModelScope.launch { store.stop(sessionId.value) }');
+  return s.replace(stopAnchor, '    fun stop() = viewModelScope.launch { store.stopSession(sessionId.value) }');
 });
 
 edit('app/src/main/java/io/github/jackwener/dsh/feature/conversation/HomeScreen.kt', s => {
