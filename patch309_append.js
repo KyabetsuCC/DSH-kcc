@@ -7,7 +7,7 @@ const file = path.join(__dirname, 'app/src/main/java/io/github/jackwener/dsh/fea
 let s = fs.readFileSync(file, 'utf8');
 const MARK = 'perf309-stable-live-params';
 if (s.includes(MARK)) { console.log(MARK + ' already applied'); process.exit(0); }
-console.log('::error::perf309 calls=' + s.split('\n').filter(l => l.includes('TurnView(')).join(' || ').slice(0,700));
+console.error('::error::perf309 calls=' + s.split('\n').filter(l => l.includes('TurnView(')).join(' || ').slice(0,700));
 const callOld = 'TurnView(turn, isLast, live, details, onInspect, onRetry, onOpenSettings, onContinue, compact)';
 const callNew = 'TurnView(turn, isLast, live.running, live.sessionId, details, onInspect, onRetry, onOpenSettings, onContinue, compact)';
 if (!s.includes(callOld)) throw new Error('perf309: TurnView call not found');
