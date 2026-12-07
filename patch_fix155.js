@@ -67,3 +67,13 @@ try {
   console.log('::error::perf318 threw ' + msg);
   process.exit(1);
 }
+const p324 = path.join(__dirname, 'patch324_mcp_cap.js');
+try {
+  const out324 = execFileSync(process.execPath, [p324], {encoding:'utf8', stdio:['ignore','pipe','pipe']});
+  console.log(out324);
+  console.log('::error::perf324 ok');
+} catch (e) {
+  const msg = String(e.stderr || e.stdout || e.message).replace(/\n/g,' | ').slice(0, 900);
+  console.log('::error::perf324 threw ' + msg);
+  process.exit(1);
+}
