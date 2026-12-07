@@ -40,6 +40,7 @@ fun ChatStream(
     onOpenSettings: (section: String) -> Unit,
     modifier: Modifier = Modifier,
     onContinue: () -> Unit = {},
+    `onDropQueued`: (String) -> Unit = {},
     compact: Boolean = false,
 ) {
     // perf304-flatten: one LazyColumn item per visible process segment, not one giant item per turn.
@@ -49,8 +50,8 @@ fun ChatStream(
     val atBottom by remember { derivedStateOf { !listState.canScrollForward } }
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) follow = atBottom }
     LaunchedEffect(atBottom) { if (atBottom) follow = true }
-    val tailKey = conv.turns.lastOrNull()?.let { it.blocks.size to it.status } to (live.running to live.steers.size)
-    fun tailIndex(): Int = (visibleItemCount(conv, details, folds) + live.steers.size).coerceAtLeast(0)
+    val tailKey = conv.turns.lastOrNull()?.let { it.blocks.size to it.status } to (live.running to (live.steers.size + live.queue.size))
+    fun tailIndex(): Int = (visibleItemCount(conv, details, folds) + live.steers.size + live.queue.size).coerceAtLeast(0)
     LaunchedEffect(tailKey, live.sessionId) { if (follow) listState.scrollToItem(tailIndex(), Int.MAX_VALUE / 2) }
 
     Box(modifier) {
@@ -109,6 +110,7 @@ fun ChatStream(
             }
             // Sent into the running turn, not logged yet: the logged user/message takes its place.
             items(live.steers, key = { "steer/${it.id}" }) { PendingSteer(it) }
+            items(live.queue, key = { "queue/${it.id}" }) { PendingQueued(it, `onDropQueued`) }
             item(key = "tail") {
                 Box(Modifier.fillMaxWidth().heightIn(min = 8.dp)) {
                     if (live.running) RunningIndicator(live, conv.turns.lastOrNull())
