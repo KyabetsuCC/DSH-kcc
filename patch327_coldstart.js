@@ -17,17 +17,23 @@ rep('            val theme = boot?.first\n',
                 if (theme != null) android.util.Log.i("coldstart", "theme +" + (android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()) + "ms")
             }
 `, 'theme');
+// NOTE: never call removeOnDrawListener inside onDraw (IllegalStateException on API 26+).
+// Remove it on the next looper turn instead, and never let the probe take the app down.
 rep('            routed = true; navReady = true\n',
 `            routed = true; navReady = true
             android.util.Log.i("coldstart", "navReady +" + (android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()) + "ms")
             window.decorView.post {
-                window.decorView.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
+                val cd = window.decorView
+                val vto = cd.viewTreeObserver
+                vto.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
                     override fun onDraw() {
-                        window.decorView.viewTreeObserver.removeOnDrawListener(this)
-                        android.util.Log.i("coldstart", "content drawn +" + (android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()) + "ms")
+                        try {
+                            cd.post { runCatching { if (vto.isAlive) vto.removeOnDrawListener(this) } }
+                            android.util.Log.i("coldstart", "content drawn +" + (android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()) + "ms")
+                        } catch (e: Throwable) { }
                     }
                 })
             }
 `, 'navReady');
 fs.writeFileSync(f, s);
-console.log('p327 applied');
+console.log('p327 applied (safe)');
