@@ -37,3 +37,13 @@ try {
   console.log('::error::perf311 threw ' + msg);
   process.exit(1);
 }
+const p313 = path.join(__dirname, 'patch313_append.js');
+try {
+  const out313 = execFileSync(process.execPath, [p313], {encoding:'utf8', stdio:['ignore','pipe','pipe']});
+  console.log(out313);
+  console.log('::error::perf313 ok');
+} catch (e) {
+  const msg = String(e.stderr || e.stdout || e.message).replace(/\n/g,' | ').slice(0, 900);
+  console.log('::error::perf313 threw ' + msg);
+  process.exit(1);
+}
