@@ -77,3 +77,13 @@ try {
   console.log('::error::perf324 threw ' + msg);
   process.exit(1);
 }
+const p325 = path.join(__dirname, 'patch325_boot_phases.js');
+try {
+  const out325 = execFileSync(process.execPath, [p325], {encoding:'utf8', stdio:['ignore','pipe','pipe']});
+  console.log(out325);
+  console.log('::error::perf325 ok');
+} catch (e) {
+  const msg = String(e.stderr || e.stdout || e.message).replace(/\n/g,' | ').slice(0, 900);
+  console.log('::error::perf325 threw ' + msg);
+  process.exit(1);
+}
