@@ -40,9 +40,12 @@ if (fs.existsSync(zipPath)) {
   cp.execFileSync('unzip', ['-q', zipPath, '-d', tmp], { stdio: 'inherit' })
   const changed = patchDir(tmp, 'engine.zip')
   if (changed) {
-    const py = `import sys,zipfile\nsrc,tmp,dst=sys.argv[1:4]\nwith zipfile.ZipFile(src) as z, zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as o:\n    for i in z.infolist():\n        o.writestr(i,z.read(i.filename))\n`
-    cp.execFileSync('python3', ['-c', py, zipPath, tmp, zipPath + '.new'], { stdio: 'inherit' })
+    const py = `import sys,os,zipfile\ntmp,dst=sys.argv[1:3]\nwith zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as o:\n    for root,dirs,files in os.walk(tmp):\n        for f in files:\n            p=os.path.join(root,f)\n            o.write(p,os.path.relpath(p,tmp))\n`
+    cp.execFileSync('python3', ['-c', py, tmp, zipPath + '.new'], { stdio: 'inherit' })
     fs.rmSync(zipPath); fs.renameSync(zipPath + '.new', zipPath)
+    const verify = cp.execFileSync('unzip', ['-p', zipPath, 'node_modules/@dsh-android/bundle-android/android-env.cjs'], { encoding: 'utf8' }).includes('boot-probe +')
+    status.push('verify=' + verify)
+    if (!verify) throw new Error('perf318 verify failed')
     const hash = crypto.createHash('sha256').update(fs.readFileSync(zipPath)).digest('hex')
     fs.writeFileSync(path.join(repoEngine, 'engine.sha256'), hash + '  engine.zip\n')
     status.push('rebuilt=' + hash)
