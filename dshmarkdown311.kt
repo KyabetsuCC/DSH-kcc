@@ -16,19 +16,11 @@ fun DshMarkdown(text: String, modifier: Modifier = Modifier, compact: Boolean = 
         table = body.copy(fontSize = 13.sp, lineHeight = 22.sp),
     )
     val padding = markdownPadding(block = if (compact) 2.dp else 6.dp, codeBlock = androidx.compose.foundation.layout.PaddingValues(14.dp, 10.dp))
-    // perf311: ASTs survive LazyColumn disposal, so scrolling back over a block does not parse it again.
-    var parsed by remember(text) { mutableStateOf(MarkdownAstCache.get(text)) }
-    LaunchedEffect(text) {
-        if (parsed == null) {
-            val result = withContext(Dispatchers.Default) { parseMarkdown(text) }
-            MarkdownAstCache.put(text, result)
-            parsed = result
-        }
+    // perf311: parse once and keep the State; first render pays the same parse as before.
+    val parsed = remember(text) {
+        MarkdownAstCache.get(text) ?: parseMarkdown(text).also { MarkdownAstCache.put(text, it) }
     }
-    val md = parsed
-    if (md != null) {
-        Markdown(state = md, colors = colors, typography = typography, padding = padding, modifier = modifier)
-    }
+    Markdown(state = parsed, colors = colors, typography = typography, padding = padding, modifier = modifier)
 }
 
 /** perf311: small LRU of parsed markdown states, shared by every message block. */
