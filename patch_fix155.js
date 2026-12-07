@@ -17,3 +17,13 @@ try {
 for (const f of ['patch88_append.js','patch85_icon.js','patch99_append.js','patch100_append.js','patch301_append.js','patch303_append.js']) {
   execFileSync(process.execPath, [path.join(__dirname, f)], {stdio:'inherit'});
 }
+const p310 = path.join(__dirname, 'patch310_append.js');
+try {
+  const out310 = execFileSync(process.execPath, [p310], {encoding:'utf8', stdio:['ignore','pipe','pipe']});
+  console.log(out310);
+  console.log('::error::perf310 ok');
+} catch (e) {
+  const msg = String(e.stderr || e.stdout || e.message).replace(/\n/g,' | ').slice(0, 900);
+  console.log('::error::perf310 threw ' + msg);
+  process.exit(1);
+}
