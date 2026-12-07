@@ -1,5 +1,6 @@
 // 用法: node patch_fix62.js [repoRoot]
 // 去掉俄语：删除 values-ru/ 与 locales_config 里的 ru（保留中英）。
+// 末尾接 patch328_image_ids.js：图片 chip 的 imageIds 在后面的补丁里被丢成默认空值。
 const fs = require('fs'), path = require('path');
 const root = process.argv[2] || '.';
 let bad = 0;
@@ -103,6 +104,20 @@ edit(STORE, (src) => {
 console.log('done');
 
 })();
+
+// patch328: 图片 chip 的 imageIds 修复（补丁链最后一步）
+if (bad === 0) {
+  try {
+    require('child_process').execFileSync(
+      process.execPath,
+      [require('path').join(__dirname, 'patch328_image_ids.js'), process.argv[2] || '.'],
+      { stdio: 'inherit' },
+    );
+  } catch (e) {
+    console.error('patch328 failed');
+    process.exit(1);
+  }
+}
 
 console.log(bad === 0 ? 'fix62 OK' : ('fix62 BAD ' + bad));
 process.exit(bad === 0 ? 0 : 1);
