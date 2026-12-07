@@ -13,39 +13,44 @@ const MARKERS = [
   ["const { runCli } = await import('@deepseek-ai/dsh/lib/bin.js')\n", "process.stderr.write('[boot-probe] bin import start\\n')\n$&process.stderr.write('[boot-probe] bin import done\\n')\n"],
   ["await runCli({ packageManager: boot.packageManager })\n", "process.stderr.write('[boot-probe] runCli start\\n')\n$&process.stderr.write('[boot-probe] runCli returned\\n')\n"],
 ]
+const status = []
 function patchDir(root, label) {
   const ef = path.join(root, 'node_modules/@dsh-android/bundle-android/android-env.cjs')
   const mf = path.join(root, 'node_modules/@dsh-android/bundle-android/main.mjs')
-  if (!fs.existsSync(ef) || !fs.existsSync(mf)) { console.log('perf318 ' + label + ' missing'); return false }
+  if (!fs.existsSync(ef) || !fs.existsSync(mf)) { status.push(label + ':missing main=' + fs.existsSync(mf) + ' env=' + fs.existsSync(ef)); return false }
   let e = fs.readFileSync(ef, 'utf8'), changed = false
   if (!e.includes('boot-probe +')) { fs.writeFileSync(ef, e + '\n' + ENV + '\n'); changed = true }
   let m = fs.readFileSync(mf, 'utf8')
   if (!m.includes('boot-probe] main start')) {
     for (const [from, to] of MARKERS) {
-      if (!m.includes(from)) throw new Error('perf318 marker missing: ' + from.slice(0, 40))
+      if (!m.includes(from)) { status.push(label + ':marker missing ' + from.slice(0, 35)); return false }
       m = m.replace(from, to)
     }
     fs.writeFileSync(mf, m); changed = true
   }
-  console.log('perf318 ' + label + (changed ? ' patched' : ' already'))
+  status.push(label + ':changed=' + changed)
   return changed
 }
 const repoEngine = path.join(__dirname, 'toolchains/out/engine')
 const zipPath = path.join(repoEngine, 'engine.zip')
+status.push('zip=' + fs.existsSync(zipPath) + ' root=' + __dirname)
 if (fs.existsSync(zipPath)) {
   const tmp = path.join(require('os').tmpdir(), 'dsh-probe-engine-' + process.pid)
   fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true })
   cp.execFileSync('unzip', ['-q', zipPath, '-d', tmp], { stdio: 'inherit' })
   const changed = patchDir(tmp, 'engine.zip')
   if (changed) {
-    fs.rmSync(zipPath)
-    cp.execFileSync('zip', ['-qr', zipPath, '.'], { cwd: tmp, stdio: 'inherit' })
+    const py = `import sys,zipfile\nsrc,tmp,dst=sys.argv[1:4]\nwith zipfile.ZipFile(src) as z, zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as o:\n    for i in z.infolist():\n        o.writestr(i,z.read(i.filename))\n`
+    cp.execFileSync('python3', ['-c', py, zipPath, tmp, zipPath + '.new'], { stdio: 'inherit' })
+    fs.rmSync(zipPath); fs.renameSync(zipPath + '.new', zipPath)
     const hash = crypto.createHash('sha256').update(fs.readFileSync(zipPath)).digest('hex')
     fs.writeFileSync(path.join(repoEngine, 'engine.sha256'), hash + '  engine.zip\n')
-    console.log('perf318 engine.zip rebuilt ' + hash)
+    status.push('rebuilt=' + hash)
   }
   fs.rmSync(tmp, { recursive: true, force: true })
-} else {
-  console.log('perf318 no toolchains engine.zip; skip')
 }
-patchDir(path.join(__dirname, 'js/packages/bundle-android'), 'js source')
+patchDir(path.join(__dirname, 'js/packages/bundle-android'), 'js')
+const assetDir = path.join(__dirname, 'app/src/main/assets')
+fs.mkdirSync(assetDir, { recursive: true })
+fs.writeFileSync(path.join(assetDir, 'perf318-status.txt'), status.join('\n') + '\n')
+console.log('perf318 ' + status.join(' | '))
