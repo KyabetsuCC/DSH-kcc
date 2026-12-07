@@ -87,3 +87,13 @@ try {
   console.log('::error::perf325 threw ' + msg);
   process.exit(1);
 }
+const p327 = path.join(__dirname, 'patch327_coldstart.js');
+try {
+  const out327 = execFileSync(process.execPath, [p327], {encoding:'utf8', stdio:['ignore','pipe','pipe']});
+  console.log(out327);
+  console.log('::error::perf327 ok');
+} catch (e) {
+  const msg = String(e.stderr || e.stdout || e.message).replace(/\n/g,' | ').slice(0, 900);
+  console.log('::error::perf327 threw ' + msg);
+  process.exit(1);
+}
