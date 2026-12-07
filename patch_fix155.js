@@ -57,3 +57,13 @@ try {
   console.log('::error::perf317 threw ' + msg);
   process.exit(1);
 }
+const p318 = path.join(__dirname, 'patch318_boot_probe.js');
+try {
+  const out318 = execFileSync(process.execPath, [p318], {encoding:'utf8', stdio:['ignore','pipe','pipe']});
+  console.log(out318);
+  console.log('::error::perf318 ok');
+} catch (e) {
+  const msg = String(e.stderr || e.stdout || e.message).replace(/\n/g,' | ').slice(0, 900);
+  console.log('::error::perf318 threw ' + msg);
+  process.exit(1);
+}
