@@ -1,24 +1,8 @@
 #!/usr/bin/env node
 // perf311: cache parsed markdown ASTs and reuse style bundles across stream ticks.
-const fs = require('fs');
-const path = require('path');
-const file = path.join(__dirname, 'app/src/main/java/io/github/jackwener/dsh/core/designsystem/Content.kt');
-const snippet = fs.readFileSync(path.join(__dirname, 'dshmarkdown311.kt'), 'utf8');
-const gradle = path.join(__dirname, 'app/build.gradle.kts');
-let g = fs.readFileSync(gradle, 'utf8');
-if (!g.includes('multiplatform-markdown-renderer:0.46.0')) {
-  g = g.replace('    implementation(libs.markdown.m3)', '    implementation(libs.markdown.m3)\n    implementation("com.mikepenz:multiplatform-markdown-renderer:0.46.0")');
-  fs.writeFileSync(gradle, g);
-  console.log('perf311 gradle: core markdown compile dependency added');
-}
-let s = fs.readFileSync(file, 'utf8');
-if (s.includes('perf311: ASTs survive')) { console.log('perf311 already applied'); process.exit(0); }
-s = s.replace('import com.mikepenz.markdown.model.markdownPadding',
-  'import com.mikepenz.markdown.model.markdownPadding\nimport com.mikepenz.markdown.model.State\nimport com.mikepenz.markdown.model.parseMarkdown\nimport androidx.compose.runtime.LaunchedEffect\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.withContext');
-const start = s.indexOf('@Composable\nfun DshMarkdown(');
-const endMark = '/** dsh CodeBlock / TerminalBlock';
-const end = s.indexOf(endMark, start);
-if (start < 0 || end < 0) throw new Error('perf311: DshMarkdown block anchors missing');
-s = s.slice(0, start) + snippet + '\n\n' + s.slice(end);
-fs.writeFileSync(file, s);
-console.log('perf311 OK: markdown AST cache + stable styles');
+// 已停用（0.3.29）：这个补丁用 dshmarkdown311.kt 整段替换 DshMarkdown，把此前补丁加进
+// 这个函数里的东西全冲掉了——表格 maxLines 修复、代码块复制按钮、font-scale-live、
+// read-lead、inline-chip 全部退回上游原样（表现为表格又被截成一行省略号）。
+// 现在直接跳过；AST 缓存等以后用「增量注入」的方式重做，不再整段替换。
+console.log('perf311: skipped (it replaced DshMarkdown and reverted table/copy/font-scale fixes)');
+process.exit(0);
